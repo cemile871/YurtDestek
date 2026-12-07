@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\YurtDestek.AI\YurtDestek.AI.csproj" />
+    <ProjectReference Include="..\YurtDestek.Business\YurtDestek.Business.csproj" />
+    <ProjectReference Include="..\YurtDestek.Core\YurtDestek.Core.csproj" />
+    <ProjectReference Include="..\YurtDestek.Data\YurtDestek.Data.csproj" />
+  </ItemGroup>
+
+</Project>

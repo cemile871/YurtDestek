@@ -1,0 +1,6 @@
+@YurtDestek.API_HostAddress = http://localhost:5067
+
+GET {{YurtDestek.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

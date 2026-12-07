@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="YurtDestek.AI/YurtDestek.AI.csproj" />
+  <Project Path="YurtDestek.API/YurtDestek.API.csproj" Id="6c6ac3ea-f4fb-4036-a7d1-062ff092d1db" />
+  <Project Path="YurtDestek.Business/YurtDestek.Business.csproj" />
+  <Project Path="YurtDestek.Core/YurtDestek.Core.csproj" />
+  <Project Path="YurtDestek.Data/YurtDestek.Data.csproj" />
+  <Project Path="YurtDestek.Desktop/YurtDestek.Desktop.csproj" Id="3f654963-0909-4ebf-b435-a322eca94393" />
+  <Project Path="YurtDestek.Tests/YurtDestek.Tests.csproj" Id="461373b7-c1b9-4eba-a6b1-40c7339fe772" />
+</Solution>
