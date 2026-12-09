@@ -11,4 +11,8 @@
     <ProjectReference Include="..\YurtDestek.Data\YurtDestek.Data.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Models\" />
+  </ItemGroup>
+
 </Project>
