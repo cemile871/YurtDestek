@@ -1,34 +1,31 @@
+using Microsoft.EntityFrameworkCore;
+using YurtDestek.Core.Interfaces;
+using YurtDestek.Data.Context;
+using YurtDestek.Data.Repositories;
 
-namespace YurtDestek.API
-{
-    public class Program
-    {
-        public static void Main(string[] args)
-        {
-            var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(args);
 
-            // Add services to the container.
+builder.Services.AddControllers();
 
-            builder.Services.AddControllers();
-            // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-            builder.Services.AddOpenApi();
+// PostgreSQL baglantisi
+var connectionString =
+    builder.Configuration.GetConnectionString(
+        "YurtDestekConnection")
+    ?? throw new InvalidOperationException(
+        "Veritabani baglanti bilgisi bulunamadi.");
 
-            var app = builder.Build();
+builder.Services.AddDbContext<YurtDestekDbContext>(
+    options => options.UseNpgsql(connectionString));
 
-            // Configure the HTTP request pipeline.
-            if (app.Environment.IsDevelopment())
-            {
-                app.MapOpenApi();
-            }
+// Generic Repository
+builder.Services.AddScoped(
+    typeof(IRepository<>),
+    typeof(Repository<>));
 
-            app.UseHttpsRedirection();
+var app = builder.Build();
 
-            app.UseAuthorization();
+app.UseHttpsRedirection();
 
+app.MapControllers();
 
-            app.MapControllers();
-
-            app.Run();
-        }
-    }
-}
+app.Run();
