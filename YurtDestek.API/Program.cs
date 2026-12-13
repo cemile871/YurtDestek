@@ -61,6 +61,9 @@ builder.Services.AddScoped<HesapService>();
 builder.Services.AddScoped<OdaService>();
 builder.Services.AddScoped<OgrenciService>();
 builder.Services.AddScoped<PersonelService>();
+builder.Services.AddScoped<ArizaService>();
+builder.Services.AddScoped<ArizaYonetimService>();
+builder.Services.AddScoped<BildirimService>();
 
 builder.Services.AddSingleton<JwtService>();
 
