@@ -64,6 +64,7 @@ builder.Services.AddScoped<PersonelService>();
 builder.Services.AddScoped<ArizaService>();
 builder.Services.AddScoped<ArizaYonetimService>();
 builder.Services.AddScoped<BildirimService>();
+builder.Services.AddScoped<DegerlendirmeService>();
 
 builder.Services.AddSingleton<JwtService>();
 
