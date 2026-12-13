@@ -60,6 +60,7 @@ builder.Services.AddScoped<DogrulamaService>();
 builder.Services.AddScoped<HesapService>();
 builder.Services.AddScoped<OdaService>();
 builder.Services.AddScoped<OgrenciService>();
+builder.Services.AddScoped<PersonelService>();
 
 builder.Services.AddSingleton<JwtService>();
 
