@@ -58,6 +58,8 @@ builder.Services.AddSingleton<ISmsService>(
 
 builder.Services.AddScoped<DogrulamaService>();
 builder.Services.AddScoped<HesapService>();
+builder.Services.AddScoped<OdaService>();
+builder.Services.AddScoped<OgrenciService>();
 
 builder.Services.AddSingleton<JwtService>();
 
