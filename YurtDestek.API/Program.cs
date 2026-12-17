@@ -11,6 +11,7 @@ using YurtDestek.Business.Services;
 using YurtDestek.Core.Interfaces;
 using YurtDestek.Data.Context;
 using YurtDestek.Data.Repositories;
+using YurtDestek.AI.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -66,6 +67,8 @@ builder.Services.AddScoped<ArizaYonetimService>();
 builder.Services.AddScoped<BildirimService>();
 builder.Services.AddScoped<DegerlendirmeService>();
 builder.Services.AddScoped<FotografService>();
+builder.Services.AddSingleton<MetinBenzerlikService>();
+builder.Services.AddScoped<BenzerArizaService>();
 
 builder.Services.AddSingleton<JwtService>();
 

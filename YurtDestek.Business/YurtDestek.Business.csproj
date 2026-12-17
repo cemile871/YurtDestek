@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\YurtDestek.AI\YurtDestek.AI.csproj" />
     <ProjectReference Include="..\YurtDestek.Core\YurtDestek.Core.csproj" />
     <ProjectReference Include="..\YurtDestek.Data\YurtDestek.Data.csproj" />
   </ItemGroup>
