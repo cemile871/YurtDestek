@@ -95,6 +95,23 @@ public class OgrenciPanelFormu : XtraForm
         araclar.Controls.Add(listeBaslik);
         araclar.Controls.Add(_yenile);
 
+        var btnYeniAriza = new SimpleButton
+        {
+            Text = "+ Arıza bildir",
+            Dock = DockStyle.Right,
+            Width = 160
+        };
+
+        btnYeniAriza.Click += async (_, _) =>
+        {
+            using var pencere = new ArizaBildirimFormu(_oturum);
+
+            if (pencere.ShowDialog(this) == DialogResult.OK)
+                await ArizalariYukleAsync();
+        };
+
+        araclar.Controls.Add(btnYeniAriza);
+
         govde.Controls.Add(araclar, 0, 2);
 
         var view = new GridView(_grid);

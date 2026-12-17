@@ -1,0 +1,77 @@
+﻿using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+
+namespace YurtDestek.Desktop;
+
+public record KategoriSecenek(int Id, string Ad);
+
+public record KategoriTahmini(
+    bool OneriVar, int? KategoriId, string? Kategori);
+
+public record OncelikTahmini(
+    int OncelikId, string Oncelik, string Gerekce);
+
+public record ArizaKayitCevabi(
+    bool Basarili, string Mesaj, int? ArizaId);
+
+public static class ArizaBildirimApiClient
+{
+    private static async Task<T> IstekAsync<T>(
+        OturumBilgisi oturum,
+        HttpMethod metod,
+        string adres,
+        object? veri = null) where T : class
+    {
+        using var istek = new HttpRequestMessage(metod, adres);
+
+        istek.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", oturum.Token);
+
+        if (veri != null)
+            istek.Content = JsonContent.Create(veri);
+
+        using var cevap = await ApiClient.Http.SendAsync(istek);
+
+        cevap.EnsureSuccessStatusCode();
+
+        return await cevap.Content.ReadFromJsonAsync<T>()
+            ?? throw new InvalidOperationException(
+                "Sunucudan geçerli cevap alınamadı.");
+    }
+
+    public static Task<List<KategoriSecenek>> KategorilerAsync(
+        OturumBilgisi oturum)
+    {
+        return IstekAsync<List<KategoriSecenek>>(
+            oturum, HttpMethod.Get, "api/kategori");
+    }
+
+    public static Task<KategoriTahmini> KategoriTahminAsync(
+        OturumBilgisi oturum, string baslik, string aciklama)
+    {
+        return IstekAsync<KategoriTahmini>(
+            oturum, HttpMethod.Post,
+            "api/yapay-zeka/kategori-tahmin",
+            new { baslik, aciklama });
+    }
+
+    public static Task<OncelikTahmini> OncelikTahminAsync(
+        OturumBilgisi oturum, string baslik, string aciklama)
+    {
+        return IstekAsync<OncelikTahmini>(
+            oturum, HttpMethod.Post,
+            "api/yapay-zeka/oncelik-tahmin",
+            new { baslik, aciklama });
+    }
+
+    public static Task<ArizaKayitCevabi> KaydetAsync(
+        OturumBilgisi oturum,
+        string baslik, string aciklama,
+        int kategoriId, int oncelik)
+    {
+        return IstekAsync<ArizaKayitCevabi>(
+            oturum, HttpMethod.Post, "api/ariza",
+            new { baslik, aciklama, kategoriId, oncelik });
+    }
+}
