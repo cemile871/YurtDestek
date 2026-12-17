@@ -71,6 +71,7 @@ builder.Services.AddSingleton<MetinBenzerlikService>();
 builder.Services.AddSingleton<KategoriTahminService>();
 builder.Services.AddSingleton<OncelikTahminService>();
 builder.Services.AddScoped<BenzerArizaService>();
+builder.Services.AddScoped<AyniOdaBenzerArizaService>();
 
 builder.Services.AddSingleton<JwtService>();
 
