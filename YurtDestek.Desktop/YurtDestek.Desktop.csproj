@@ -12,4 +12,9 @@
     <ProjectReference Include="..\YurtDestek.Core\YurtDestek.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="DevExpress.Win" Version="26.1.7" />
+    <PackageReference Include="DevExpress.Win.Design" Version="26.1.7" />
+  </ItemGroup>
+
 </Project>
