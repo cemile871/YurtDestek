@@ -69,6 +69,7 @@ builder.Services.AddScoped<DegerlendirmeService>();
 builder.Services.AddScoped<FotografService>();
 builder.Services.AddSingleton<MetinBenzerlikService>();
 builder.Services.AddSingleton<KategoriTahminService>();
+builder.Services.AddSingleton<OncelikTahminService>();
 builder.Services.AddScoped<BenzerArizaService>();
 
 builder.Services.AddSingleton<JwtService>();
