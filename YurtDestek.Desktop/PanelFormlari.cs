@@ -59,13 +59,6 @@ public class TemelPanelFormu : XtraForm
     }
 }
 
-public class OgrenciPanelFormu : TemelPanelFormu
-{
-    public OgrenciPanelFormu(OturumBilgisi oturum)
-        : base(oturum, "Öğrenci paneli")
-    {
-    }
-}
 
 public class YoneticiPanelFormu : TemelPanelFormu
 {
