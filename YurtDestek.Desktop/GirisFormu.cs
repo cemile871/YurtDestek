@@ -74,15 +74,15 @@ public class GirisFormu : XtraForm
         var form = new TableLayoutPanel
         {
             Width = 330,
-            Height = 380,
+            Height = 420,
             ColumnCount = 1,
-            RowCount = 8,
+            RowCount = 9,
             Anchor = AnchorStyles.None,
             BackColor = Color.White
         };
 
         int[] yukseklikler =
-            { 60, 40, 30, 48, 30, 48, 40, 60 };
+            { 60, 40, 30, 48, 30, 48, 40, 60, 45 };
 
         foreach (int yukseklik in yukseklikler)
             form.RowStyles.Add(
@@ -140,6 +140,48 @@ public class GirisFormu : XtraForm
         btnGiris.Click += async (_, _) => await GirisAsync();
 
         form.Controls.Add(btnGiris, 0, 7);
+        var linkler = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            WrapContents = false
+        };
+
+        var etkinlestir = new System.Windows.Forms.LinkLabel
+        {
+            Text = "Hesabımı etkinleştir",
+            AutoSize = true,
+            Font = new Font("Segoe UI", 10),
+            Margin = new Padding(3, 10, 10, 0)
+        };
+
+        etkinlestir.LinkClicked += (_, _) =>
+        {
+            using var pencere = new HesapKurtarmaFormu(
+                true, txtKullanici.Text.Trim());
+
+            pencere.ShowDialog(this);
+        };
+
+        var sifremiUnuttum = new System.Windows.Forms.LinkLabel
+        {
+            Text = "Şifremi unuttum",
+            AutoSize = true,
+            Font = new Font("Segoe UI", 10),
+            Margin = new Padding(3, 10, 3, 0)
+        };
+
+        sifremiUnuttum.LinkClicked += (_, _) =>
+        {
+            using var pencere = new HesapKurtarmaFormu(
+                false, txtKullanici.Text.Trim());
+
+            pencere.ShowDialog(this);
+        };
+
+        linkler.Controls.Add(etkinlestir);
+        linkler.Controls.Add(sifremiUnuttum);
+
+        form.Controls.Add(linkler, 0, 8);
 
         AcceptButton = btnGiris;
     }

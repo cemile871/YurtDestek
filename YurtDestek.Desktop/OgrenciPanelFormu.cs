@@ -227,6 +227,20 @@ public class OgrenciPanelFormu : XtraForm
 
         ust.Controls.Add(baslik);
         ust.Controls.Add(cikis);
+        var btnBildirim = new SimpleButton
+        {
+            Text = "Bildirimler",
+            Dock = DockStyle.Right,
+            Width = 130
+        };
+
+        btnBildirim.Click += (_, _) =>
+        {
+            using var pencere = new BildirimFormu(_oturum);
+            pencere.ShowDialog(this);
+        };
+
+        ust.Controls.Add(btnBildirim);
 
         Controls.Add(govde);
         Controls.Add(ust);
