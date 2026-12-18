@@ -1,6 +1,7 @@
 ﻿using DevExpress.XtraEditors;
 using System.Drawing;
 using System.Windows.Forms;
+using System.IO;
 
 namespace YurtDestek.Desktop;
 
@@ -15,6 +16,8 @@ public class ArizaBildirimFormu : XtraForm
     private readonly SimpleButton _oneri = new();
     private readonly SimpleButton _kaydet = new();
     private readonly Label _sonuc = new();
+    private readonly List<string> _fotografYollari = new();
+    private readonly SimpleButton _fotoSec = new();
 
     public ArizaBildirimFormu(OturumBilgisi oturum)
     {
@@ -83,7 +86,37 @@ public class ArizaBildirimFormu : XtraForm
         _oneri.Click += async (_, _) =>
             await OneriAlAsync();
 
-        form.Controls.Add(_oneri, 0, 9);
+        var islemler = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            WrapContents = false
+        };
+
+        _oneri.Dock = DockStyle.None;
+        _oneri.Size = new Size(190, 38);
+
+        _fotoSec.Text = "Fotoğraf ekle";
+        _fotoSec.Size = new Size(160, 38);
+
+        _fotoSec.Click += (_, _) => FotografSec();
+
+        var fotoTemizle = new SimpleButton
+        {
+            Text = "Temizle",
+            Size = new Size(80, 38)
+        };
+
+        fotoTemizle.Click += (_, _) =>
+        {
+            _fotografYollari.Clear();
+            _fotoSec.Text = "Fotoğraf ekle";
+        };
+
+        islemler.Controls.Add(_oneri);
+        islemler.Controls.Add(_fotoSec);
+        islemler.Controls.Add(fotoTemizle);
+
+        form.Controls.Add(islemler, 0, 9);
 
         _sonuc.Text = "Kategori ve öncelik önerisi burada gösterilecek.";
         _sonuc.Dock = DockStyle.Fill;
@@ -166,7 +199,6 @@ public class ArizaBildirimFormu : XtraForm
 
         return true;
     }
-
     private async Task OneriAlAsync()
     {
         if (!MetinGecerliMi())
@@ -187,15 +219,15 @@ public class ArizaBildirimFormu : XtraForm
             var oncelikGorevi = ArizaBildirimApiClient
                 .OncelikTahminAsync(_oturum, baslik, aciklama);
 
+            await Task.WhenAll(kategoriGorevi, oncelikGorevi);
+
             var kategori = await kategoriGorevi;
             var oncelik = await oncelikGorevi;
 
             if (_baslik.Text.Trim() != baslik ||
                 _aciklama.Text.Trim() != aciklama)
             {
-                _sonuc.Text =
-                    "Açıklama değişti. Tekrar öneri alabilirsiniz.";
-
+                _sonuc.Text = "Açıklama değişti. Tekrar öneri alın.";
                 return;
             }
 
@@ -225,7 +257,6 @@ public class ArizaBildirimFormu : XtraForm
             _kaydet.Enabled = true;
         }
     }
-
     private async Task KaydetAsync()
     {
         if (!MetinGecerliMi())
@@ -239,6 +270,9 @@ public class ArizaBildirimFormu : XtraForm
 
         _kaydet.Enabled = false;
         _oneri.Enabled = false;
+        _fotoSec.Enabled = false;
+
+        var secilenFotograflar = _fotografYollari.ToArray();
 
         try
         {
@@ -249,20 +283,101 @@ public class ArizaBildirimFormu : XtraForm
                 kategori.Id,
                 _oncelik.SelectedIndex + 1);
 
-            XtraMessageBox.Show(sonuc.Mesaj);
+            if (!sonuc.Basarili)
+            {
+                XtraMessageBox.Show(sonuc.Mesaj);
+                return;
+            }
 
-            if (sonuc.Basarili)
-                DialogResult = DialogResult.OK;
+            int yuklenen = 0;
+
+            if (sonuc.ArizaId.HasValue)
+            {
+                foreach (string dosya in secilenFotograflar)
+                {
+                    try
+                    {
+                        var fotografSonucu =
+                            await FotografApiClient.YukleAsync(
+                                _oturum,
+                                sonuc.ArizaId.Value,
+                                dosya);
+
+                        if (fotografSonucu.Basarili)
+                            yuklenen++;
+                    }
+                    catch
+                    {
+                        // Arıza kaydı korunur.
+                    }
+                }
+            }
+
+            string mesaj = sonuc.Mesaj;
+
+            if (secilenFotograflar.Length > 0)
+            {
+                mesaj += $"\n\n{yuklenen}/{secilenFotograflar.Length} fotoğraf yüklendi.";
+
+                if (yuklenen < secilenFotograflar.Length)
+                    mesaj += "\nBazı fotoğraflar yüklenemedi.";
+            }
+
+            XtraMessageBox.Show(mesaj);
+
+            DialogResult = DialogResult.OK;
         }
         catch
         {
             XtraMessageBox.Show(
-                "Arıza kaydedilemedi. Bilgileri ve bağlantınızı kontrol edin.");
+                "Arıza kaydedilemedi. Bağlantınızı kontrol edin.");
         }
         finally
         {
             _kaydet.Enabled = true;
             _oneri.Enabled = true;
+            _fotoSec.Enabled = true;
         }
+    }
+
+    private void FotografSec()
+    {
+        using var pencere = new System.Windows.Forms.OpenFileDialog
+        {
+            Title = "Arıza fotoğraflarını seçin",
+            Filter = "Görseller|*.jpg;*.jpeg;*.png",
+            Multiselect = true,
+            CheckFileExists = true
+        };
+
+        if (pencere.ShowDialog(this) != DialogResult.OK)
+            return;
+
+        if (pencere.FileNames.Length > 5)
+        {
+            XtraMessageBox.Show(
+                "En fazla 5 fotoğraf seçebilirsiniz.");
+
+            return;
+        }
+
+        foreach (string dosya in pencere.FileNames)
+        {
+            var bilgi = new FileInfo(dosya);
+
+            if (bilgi.Length > 5 * 1024 * 1024)
+            {
+                XtraMessageBox.Show(
+                    "Her fotoğraf en fazla 5 MB olabilir.");
+
+                return;
+            }
+        }
+
+        _fotografYollari.Clear();
+        _fotografYollari.AddRange(pencere.FileNames);
+
+        _fotoSec.Text =
+            $"{_fotografYollari.Count} fotoğraf seçildi";
     }
 }
