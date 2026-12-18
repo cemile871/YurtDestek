@@ -7,7 +7,7 @@ public record PersonelAtamaModel(
 
 public record ArizaDurumModel(
     ArizaDurumu Durum,
-    string Aciklama);
+    string? Aciklama = null);
 
 public record PersonelOneriModel(
     int Id,

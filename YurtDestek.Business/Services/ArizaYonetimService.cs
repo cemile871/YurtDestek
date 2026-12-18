@@ -18,8 +18,8 @@ public class ArizaYonetimService
     }
 
     // Arizaya uygun personelleri oner
-    
-     public async Task<List<PersonelOneriModel>>
+
+    public async Task<List<PersonelOneriModel>>
     PersonelOnerAsync(int arizaId)
     {
         var ariza = await _context.Arizalar
@@ -27,22 +27,31 @@ public class ArizaYonetimService
             .FirstOrDefaultAsync(x => x.Id == arizaId);
 
         if (ariza == null)
-        {
             return new();
-        }
 
-        var personeller = await _context.Personeller
+        return await UygunPersonellerAsync(
+            _context, ariza.KategoriId, ariza.Id);
+    }
+
+    internal static async Task<List<PersonelOneriModel>>
+        UygunPersonellerAsync(
+            YurtDestekDbContext context,
+            int kategoriId,
+            int? haricArizaId = null)
+    {
+        var personeller = await context.Personeller
             .AsNoTracking()
             .Where(x =>
                 x.AktifMi &&
                 x.MusaitMi &&
                 x.UzmanlikKategorileri.Any(k =>
-                    k.Id == ariza.KategoriId))
+                    k.Id == kategoriId))
             .Select(x => new PersonelOneriModel(
                 x.Id,
                 x.Ad + " " + x.Soyad,
                 x.UzmanlikAlani,
                 x.Arizalar.Count(a =>
+                    a.Id != haricArizaId &&
                     a.Durum != ArizaDurumu.Cozuldu &&
                     a.Durum != ArizaDurumu.Kapatildi &&
                     a.Durum != ArizaDurumu.IptalEdildi)))
@@ -50,8 +59,23 @@ public class ArizaYonetimService
 
         return personeller
             .OrderBy(x => x.AktifGorevSayisi)
-            .ThenBy(x => x.AdSoyad)
+            .ThenBy(x => x.Id)
             .ToList();
+    }
+
+    internal static async Task<PersonelOneriModel?>
+        PersonelSecAsync(
+            YurtDestekDbContext context,
+            int kategoriId,
+            int? haricArizaId = null,
+            int? tercihId = null)
+    {
+        var personeller = await UygunPersonellerAsync(
+            context, kategoriId, haricArizaId);
+
+        return personeller.FirstOrDefault(x =>
+            x.Id == tercihId)
+            ?? personeller.FirstOrDefault();
     }
 
     // Personel atama
@@ -129,18 +153,38 @@ public class ArizaYonetimService
     }
 
     // Ariza durumunu degistir
+
     public async Task<IslemSonucu> DurumDegistirAsync(
-        int arizaId,
-        int yoneticiId,
-        ArizaDurumModel model)
+    int arizaId,
+    int yoneticiId,
+    ArizaDurumModel model)
     {
+        string aciklama = model.Aciklama?.Trim() ?? "";
+
         if (!Enum.IsDefined(model.Durum) ||
-            string.IsNullOrWhiteSpace(model.Aciklama) ||
-            model.Aciklama.Length > 4000)
+            aciklama.Length > 4000)
         {
             return new(false,
                 "Durum ve aciklamayi kontrol ediniz.");
         }
+
+        if (string.IsNullOrWhiteSpace(aciklama))
+        {
+            aciklama = model.Durum switch
+            {
+                ArizaDurumu.Inceleniyor =>
+                    "Ariza incelemeye alindi.",
+
+                ArizaDurumu.Islemde =>
+                    "Ariza icin isleme baslandi.",
+
+                ArizaDurumu.Cozuldu =>
+                    "Ariza giderildi.",
+
+                _ => DurumMetni(model.Durum)
+            };
+        }
+
 
         await using var transaction =
             await _context.Database.BeginTransactionAsync(
@@ -151,9 +195,7 @@ public class ArizaYonetimService
             .FirstOrDefaultAsync(x => x.Id == arizaId);
 
         if (ariza == null)
-        {
             return new(false, "Ariza bulunamadi.");
-        }
 
         if (!GecisGecerliMi(ariza.Durum, model.Durum))
         {
@@ -191,21 +233,42 @@ public class ArizaYonetimService
         if (model.Durum == ArizaDurumu.Cozuldu)
         {
             ariza.CozulmeTarihi = DateTime.UtcNow;
-            ariza.CozumAciklamasi =
-                model.Aciklama.Trim();
+            ariza.CozumAciklamasi = aciklama;
         }
 
         GecmisEkle(
             ariza,
             yoneticiId,
             eskiDurum,
-            model.Aciklama.Trim());
+            aciklama);
+
+        if (model.Durum == ArizaDurumu.Inceleniyor)
+        {
+            var personel = await PersonelSecAsync(
+                _context,
+                ariza.KategoriId,
+                ariza.Id,
+                ariza.PersonelId);
+
+            ariza.PersonelId = personel?.Id;
+
+            if (personel != null)
+            {
+                ariza.Durum = ArizaDurumu.PersonelAtandi;
+
+                GecmisEkle(
+                    ariza,
+                    yoneticiId,
+                    ArizaDurumu.Inceleniyor,
+                    $"Sistem tarafindan {personel.AdSoyad} otomatik atandi.");
+            }
+        }
 
         BildirimEkle(
             ariza,
             "Ariza durumunuz guncellendi",
-            $"{ariza.Baslik}: {DurumMetni(model.Durum)}",
-            model.Durum == ArizaDurumu.Cozuldu
+            $"{ariza.Baslik}: {DurumMetni(ariza.Durum)}",
+            ariza.Durum == ArizaDurumu.Cozuldu
                 ? BildirimTuru.ArizaCozuldu
                 : BildirimTuru.DurumDegisikligi);
 
@@ -213,9 +276,10 @@ public class ArizaYonetimService
         await transaction.CommitAsync();
 
         return new(true,
-            "Ariza durumu basariyla guncellendi.");
+            ariza.Durum == ArizaDurumu.PersonelAtandi
+                ? "Uygun personel otomatik olarak atandi."
+                : "Ariza durumu basariyla guncellendi.");
     }
-
     private static bool GecisGecerliMi(
         ArizaDurumu eski,
         ArizaDurumu yeni)

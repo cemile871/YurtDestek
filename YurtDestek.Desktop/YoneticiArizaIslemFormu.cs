@@ -194,20 +194,32 @@ public class YoneticiArizaIslemFormu : XtraForm
     {
         string aciklama = _aciklama.Text.Trim();
 
-        if (aciklama.Length < 5)
+       
+
+        if (string.IsNullOrWhiteSpace(aciklama))
         {
-            XtraMessageBox.Show("İşlem açıklamasını girin.");
-            return;
+            aciklama = durum switch
+            {
+                ArizaDurumu.Inceleniyor =>
+                    "Arıza incelemeye alındı.",
+
+                ArizaDurumu.Islemde =>
+                    "Arıza için işleme başlandı.",
+
+                _ => "Arıza durumu güncellendi."
+            };
         }
 
         await YoneticiArizaApiClient.DurumDegistirAsync(
-            _oturum, _ariza.Id, (int)durum, aciklama);
+            _oturum,
+            _ariza.Id,
+            (int)durum,
+            aciklama);
 
         XtraMessageBox.Show("Arıza durumu güncellendi.");
 
         DialogResult = DialogResult.OK;
     }
-
     private async Task BenzerArizalariGosterAsync()
     {
         var arizalar =

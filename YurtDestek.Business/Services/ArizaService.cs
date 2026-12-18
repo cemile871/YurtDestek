@@ -138,6 +138,9 @@ public class ArizaService
             return new(false,
                 "Gecersiz ariza kategorisi.");
         }
+        var personel =
+    await ArizaYonetimService.PersonelSecAsync(
+        _context, model.KategoriId);
 
         var ariza = new Ariza
         {
@@ -146,6 +149,7 @@ public class ArizaService
             OgrenciId = ogrenci.Id,
             OdaId = ogrenci.OdaId,
             KategoriId = model.KategoriId,
+            PersonelId = personel?.Id,
             Oncelik = model.Oncelik,
             Durum = ArizaDurumu.Bildirildi,
             OlusturmaTarihi = DateTime.UtcNow
@@ -156,7 +160,9 @@ public class ArizaService
             KullaniciId = kullaniciId,
             EskiDurum = null,
             YeniDurum = ArizaDurumu.Bildirildi,
-            Aciklama = "Ariza bildirimi olusturuldu."
+            Aciklama = personel == null
+    ? "Ariza bildirimi olusturuldu. Uygun personel bekleniyor."
+    : $"Ariza bildirimi olusturuldu. Sistem tarafindan {personel.AdSoyad} gorevlendirildi."
         });
 
         _context.Arizalar.Add(ariza);
@@ -213,7 +219,14 @@ public class ArizaService
             return new(false,
                 "Gecersiz kategori.");
         }
+        var personel =
+    await ArizaYonetimService.PersonelSecAsync(
+        _context,
+        model.KategoriId,
+        ariza.Id,
+        ariza.PersonelId);
 
+        ariza.PersonelId = personel?.Id;
         ariza.Baslik = model.Baslik.Trim();
         ariza.Aciklama = model.Aciklama.Trim();
         ariza.KategoriId = model.KategoriId;

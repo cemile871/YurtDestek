@@ -56,7 +56,7 @@ public class YoneticiPanelFormu : XtraForm
         {
             Text = "YurtDestek",
             ForeColor = Color.White,
-            Font = new Font("Segoe UI", 21, FontStyle.Bold),
+            Font = new Font("Segoe UI", 17, FontStyle.Bold),
             Size = new Size(170, 70)
         };
 
@@ -64,6 +64,26 @@ public class YoneticiPanelFormu : XtraForm
 
         menu.Controls.Add(MenuButonu("Arıza yönetimi", async () =>
             await ArizalariYukleAsync()));
+        menu.Controls.Add(MenuButonu("Öğrenciler", () =>
+        {
+            using var pencere = new OgrenciYonetimFormu(_oturum);
+            pencere.ShowDialog(this);
+            return Task.CompletedTask;
+        }));
+
+        menu.Controls.Add(MenuButonu("Odalar", () =>
+        {
+            using var pencere = new OdaYonetimFormu(_oturum);
+            pencere.ShowDialog(this);
+            return Task.CompletedTask;
+        }));
+
+        menu.Controls.Add(MenuButonu("Teknik personel", () =>
+        {
+            using var pencere = new PersonelYonetimFormu(_oturum);
+            pencere.ShowDialog(this);
+            return Task.CompletedTask;
+        }));
 
         menu.Controls.Add(MenuButonu("Bildirimler", () =>
         {
