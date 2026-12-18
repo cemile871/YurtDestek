@@ -156,6 +156,46 @@ public class OgrenciPanelFormu : XtraForm
         view.DoubleClick += (_, _) => DetayAc();
 
         araclar.Controls.Add(btnDetay);
+        var btnIslem = new SimpleButton
+        {
+            Text = "Arıza işlemleri",
+            Dock = DockStyle.Right,
+            Width = 130
+        };
+
+        btnIslem.Click += async (_, _) =>
+        {
+            if (view.FocusedRowHandle < 0 ||
+                view.GetFocusedRowCellValue("Id") is not int id)
+            {
+                XtraMessageBox.Show("Lütfen bir arıza seçin.");
+                return;
+            }
+
+            btnIslem.Enabled = false;
+
+            try
+            {
+                var ariza = await ArizaDetayApiClient
+                    .ArizaGetirAsync(_oturum, id);
+
+                using var pencere =
+                    new ArizaIslemFormu(_oturum, ariza);
+
+                if (pencere.ShowDialog(this) == DialogResult.OK)
+                    await ArizalariYukleAsync();
+            }
+            catch
+            {
+                XtraMessageBox.Show("Arıza bilgileri alınamadı.");
+            }
+            finally
+            {
+                btnIslem.Enabled = true;
+            }
+        };
+
+        araclar.Controls.Add(btnIslem);
 
         govde.Controls.Add(_grid, 0, 3);
 

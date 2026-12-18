@@ -14,8 +14,10 @@ public record ArizaApiKaydi(
     string Kategori,
     ArizaDurumu Durum,
     Oncelik Oncelik,
-    DateTime OlusturmaTarihi);
-
+    DateTime OlusturmaTarihi)
+{
+    public int KategoriId { get; init; }
+}
 public static class ArizaApiClient
 {
     public static async Task<List<ArizaApiKaydi>> ListeleAsync(
