@@ -14,7 +14,13 @@ public record OncelikTahmini(
 
 public record ArizaKayitCevabi(
     bool Basarili, string Mesaj, int? ArizaId);
-
+public record BenzerArizaKaydi(
+    int ArizaId,
+    string Baslik,
+    string Aciklama,
+    string Kategori,
+    double BenzerlikPuani,
+    DateTime Tarih);
 public static class ArizaBildirimApiClient
 {
     private static async Task<T> IstekAsync<T>(
@@ -73,5 +79,16 @@ public static class ArizaBildirimApiClient
         return IstekAsync<ArizaKayitCevabi>(
             oturum, HttpMethod.Post, "api/ariza",
             new { baslik, aciklama, kategoriId, oncelik });
+    }
+    public static Task<List<BenzerArizaKaydi>> BenzerArizalariGetirAsync(
+    OturumBilgisi oturum,
+    string baslik,
+    string aciklama)
+    {
+        return IstekAsync<List<BenzerArizaKaydi>>(
+            oturum,
+            HttpMethod.Post,
+            "api/yapay-zeka/benzer-arizalar",
+            new { baslik, aciklama });
     }
 }

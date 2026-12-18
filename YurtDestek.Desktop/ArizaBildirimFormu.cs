@@ -257,6 +257,45 @@ public class ArizaBildirimFormu : XtraForm
             _kaydet.Enabled = true;
         }
     }
+    private async Task<bool> BenzerArizaKontrolAsync(
+    string baslik, string aciklama)
+    {
+        try
+        {
+            var arizalar = await ArizaBildirimApiClient
+                .BenzerArizalariGetirAsync(
+                    _oturum, baslik, aciklama);
+
+            if (arizalar.Count == 0)
+                return true;
+
+            string liste = string.Join(
+                Environment.NewLine,
+                arizalar.Select(x =>
+                    $"#{x.ArizaId} - {x.Baslik}"));
+
+            var cevap = XtraMessageBox.Show(
+                "Daha önce bildirdiğiniz benzer arızalar bulundu:\n\n" +
+                liste +
+                "\n\nYine de yeni arıza oluşturmak ister misiniz?",
+                "Benzer arıza bulundu",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning);
+
+            return cevap == DialogResult.Yes;
+        }
+        catch
+        {
+            var cevap = XtraMessageBox.Show(
+                "Benzer arıza kontrolü yapılamadı.\n" +
+                "Arızayı yine de bildirmek ister misiniz?",
+                "Benzer arıza kontrolü",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            return cevap == DialogResult.Yes;
+        }
+    }
     private async Task KaydetAsync()
     {
         if (!MetinGecerliMi())
@@ -276,12 +315,19 @@ public class ArizaBildirimFormu : XtraForm
 
         try
         {
+            string baslik = _baslik.Text.Trim();
+            string aciklama = _aciklama.Text.Trim();
+            int oncelik = _oncelik.SelectedIndex + 1;
+
+            if (!await BenzerArizaKontrolAsync(baslik, aciklama))
+                return;
+
             var sonuc = await ArizaBildirimApiClient.KaydetAsync(
                 _oturum,
-                _baslik.Text.Trim(),
-                _aciklama.Text.Trim(),
+                baslik,
+                aciklama,
                 kategori.Id,
-                _oncelik.SelectedIndex + 1);
+                oncelik);
 
             if (!sonuc.Basarili)
             {
