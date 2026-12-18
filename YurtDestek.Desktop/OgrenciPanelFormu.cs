@@ -130,6 +130,32 @@ public class OgrenciPanelFormu : XtraForm
         view.Columns.AddVisible("Durum", "Durum");
         view.Columns.AddVisible("Oncelik", "Öncelik");
         view.Columns.AddVisible("Tarih", "Bildirim tarihi");
+        var btnDetay = new SimpleButton
+        {
+            Text = "Detayı görüntüle",
+            Dock = DockStyle.Right,
+            Width = 150
+        };
+
+        void DetayAc()
+        {
+            if (view.FocusedRowHandle < 0 ||
+                view.GetFocusedRowCellValue("Id") is not int id)
+            {
+                XtraMessageBox.Show("Lütfen bir arıza seçin.");
+                return;
+            }
+
+            using var pencere = new ArizaDetayFormu(_oturum, id);
+            pencere.ShowDialog(this);
+        }
+        ;
+
+        btnDetay.Click += (_, _) => DetayAc();
+
+        view.DoubleClick += (_, _) => DetayAc();
+
+        araclar.Controls.Add(btnDetay);
 
         govde.Controls.Add(_grid, 0, 3);
 
