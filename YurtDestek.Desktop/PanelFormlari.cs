@@ -58,12 +58,3 @@ public class TemelPanelFormu : XtraForm
         Controls.Add(ustPanel);
     }
 }
-
-
-public class YoneticiPanelFormu : TemelPanelFormu
-{
-    public YoneticiPanelFormu(OturumBilgisi oturum)
-        : base(oturum, "Yönetici paneli")
-    {
-    }
-}

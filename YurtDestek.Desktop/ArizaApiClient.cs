@@ -17,6 +17,11 @@ public record ArizaApiKaydi(
     DateTime OlusturmaTarihi)
 {
     public int KategoriId { get; init; }
+    public string OgrenciAdSoyad { get; init; } = "";
+    public string OdaNumarasi { get; init; } = "";
+    public string Blok { get; init; } = "";
+    public string? PersonelAdSoyad { get; init; }
+    public string? CozumAciklamasi { get; init; }
 }
 public static class ArizaApiClient
 {
