@@ -12,7 +12,7 @@ public class FotografService
     private readonly YurtDestekDbContext _context;
 
     public const long MaksimumBoyut = 5 * 1024 * 1024;
-    public const int MaksimumFotograf = 5;
+    public const int MaksimumFotograf = 3;
 
     private readonly string _klasor;
 
@@ -131,7 +131,7 @@ public class FotografService
         if (fotografSayisi >= MaksimumFotograf)
         {
             return new(false,
-                "Bir arizaya en fazla 5 fotograf eklenebilir.");
+                "Bir arizaya en fazla 3 fotograf eklenebilir.");
         }
 
         string guvenliDosyaAdi =
@@ -156,6 +156,7 @@ public class FotografService
             _context.ArizaFotograflari.Add(fotograf);
 
             await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
         }
         catch
         {
@@ -166,8 +167,6 @@ public class FotografService
 
             throw;
         }
-
-        await transaction.CommitAsync();
 
         return new(true,
             "Fotograf basariyla eklendi.",

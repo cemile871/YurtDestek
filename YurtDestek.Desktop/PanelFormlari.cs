@@ -4,7 +4,7 @@ using System.Windows.Forms;
 
 namespace YurtDestek.Desktop;
 
-public class TemelPanelFormu : XtraForm
+public class TemelPanelFormu : YurtFormu
 {
     protected TemelPanelFormu(
         OturumBilgisi oturum, string panelAdi)

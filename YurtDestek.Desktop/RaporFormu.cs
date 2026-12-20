@@ -1,4 +1,4 @@
-using DevExpress.XtraEditors;
+﻿using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
 using System;
@@ -21,108 +21,112 @@ public record RaporSatiri(
     int? Toplam, int? Acik, int? Cozulmus, int? Iptal,
     string Bilgi);
 
-public class RaporFormu : XtraForm
+public class RaporFormu : YurtFormu
 {
     private readonly OturumBilgisi _oturum;
     private readonly DateTimePicker _baslangic = new();
     private readonly DateTimePicker _bitis = new();
-    private readonly GridControl _grid = new();
-    private readonly Label _toplam = new();
-    private readonly Label _acik = new();
-    private readonly Label _cozum = new();
-    private readonly Label _memnuniyet = new();
-    private readonly Label _bilgi = new();
+    private readonly Label _toplam = new(), _acik = new(), _cozum = new(), _memnuniyet = new();
+    private readonly Label _bilgi = new(), _aciklama = new();
     private readonly SimpleButton _yenile = new() { Text = "Raporu getir" };
     private readonly SimpleButton _pdf = new() { Text = "PDF aktar" };
     private readonly SimpleButton _excel = new() { Text = "Excel aktar" };
-    private bool _yukleniyor;
-    private bool _raporHazir;
+    private readonly Dictionary<string, GridControl> _tablolar = new();
+    private readonly Dictionary<string, SimpleButton> _sekmeButonlari = new();
+    private readonly Panel _tabloAlani = new() { Dock = DockStyle.Fill };
+    private readonly TableLayoutPanel _grafikAlan = new() { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, AutoScroll = true, Visible = false };
+    private readonly YurtGrafik _kategoriGrafik = new("Kategori dağılımı (ilk 8)", false);
+    private readonly YurtGrafik _ayGrafik = new("Aylık: bildirilen / çözülmüş", true);
+    private readonly Dictionary<string, string> _aciklamalar = new()
+    {
+        ["Genel"] = "Dönem özeti: çözülme, acil arızalar, süre ve memnuniyet.",
+        ["Grafikler"] = "Mavi: bildirilen; yeşil: güncel çözülmüş / kapalı. Son 6 veri ayı; ayrıntı ve dışa aktarım için ilgili tabloyu seçin.",
+        ["Kategori"] = "En çok arıza bildirilen kategoriler ve çözüm süreleri.",
+        ["Blok"] = "Bloklara göre arıza yoğunluğu.",
+        ["Oda"] = "Odalara göre arıza yoğunluğu. Oda numarasıyla arayabilirsiniz.",
+        ["Personel"] = "Güncel aktif iş yükü (tüm tarihler); çözüm performansı sıralaması değildir.",
+        ["Memnuniyet"] = "Kategoriye göre toplu yıldız dağılımı. Tek tek öğrenciler listelenmez.",
+        ["Aylık"] = "Arızanın oluşturulduğu aya göre sayılar; durumlar güncel durumu gösterir."
+    };
+    private string _secili = "Genel";
+    private bool _yukleniyor, _raporHazir;
 
     public RaporFormu(OturumBilgisi oturum)
     {
         _oturum = oturum;
         Text = "YurtDestek | Raporlar ve istatistik";
         ClientSize = new Size(1150, 730);
-        MinimumSize = new Size(900, 560);
-        StartPosition = FormStartPosition.CenterParent;
-
         var govde = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 5,
-            Padding = new Padding(20),
-            BackColor = Color.FromArgb(240, 244, 248)
+            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 7,
+            Padding = new Padding(20)
         };
-        govde.RowStyles.Add(new RowStyle(SizeType.Absolute, 55));
-        govde.RowStyles.Add(new RowStyle(SizeType.Absolute, 62));
-        govde.RowStyles.Add(new RowStyle(SizeType.Absolute, 105));
-        govde.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
+        foreach (int h in new[] { 48, 57, 106, 42, 51, 44 })
+            govde.RowStyles.Add(new RowStyle(SizeType.Absolute, h));
         govde.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(govde);
+        govde.Controls.Add(YurtTema.Baslik("Raporlar ve istatistik", 23), 0, 0);
 
-        govde.Controls.Add(new Label
-        {
-            Text = "Raporlar ve istatistik",
-            Font = new Font("Segoe UI", 23, FontStyle.Bold),
-            ForeColor = Color.FromArgb(20, 46, 70),
-            Dock = DockStyle.Fill
-        }, 0, 0);
-
-        var araclar = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            WrapContents = false,
-            AutoScroll = true,
-            Padding = new Padding(0, 7, 0, 0)
-        };
-        _baslangic.Format = DateTimePickerFormat.Short;
-        _bitis.Format = DateTimePickerFormat.Short;
-        _baslangic.Width = _bitis.Width = 112;
+        var arac = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, AutoScroll = true };
+        _baslangic.Format = _bitis.Format = DateTimePickerFormat.Short;
+        _baslangic.Width = _bitis.Width = 154;
         _baslangic.Value = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
         _bitis.Value = DateTime.Today;
-        araclar.Controls.Add(new Label { Text = "Başlangıç", AutoSize = true, Margin = new Padding(3, 10, 3, 0) });
-        araclar.Controls.Add(_baslangic);
-        araclar.Controls.Add(new Label { Text = "Bitiş", AutoSize = true, Margin = new Padding(8, 10, 3, 0) });
-        araclar.Controls.Add(_bitis);
-        foreach (var buton in new[] { _yenile, _pdf, _excel })
+        arac.Controls.Add(new Label { Text = "Başlangıç", Font = new Font("Segoe UI", 12, FontStyle.Bold), AutoSize = true, Margin = new Padding(3, 10, 3, 0) });
+        arac.Controls.Add(_baslangic);
+        arac.Controls.Add(new Label { Text = "Bitiş", Font = new Font("Segoe UI", 12, FontStyle.Bold), AutoSize = true, Margin = new Padding(8, 10, 3, 0) });
+        arac.Controls.Add(_bitis);
+        foreach (var b in new[] { _yenile, _pdf, _excel })
         {
-            buton.Size = new Size(115, 36);
-            araclar.Controls.Add(buton);
+            b.Size = new Size(117, 38);
+            arac.Controls.Add(b);
         }
-        govde.Controls.Add(araclar, 0, 1);
+        govde.Controls.Add(arac, 0, 1);
 
         var kartlar = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1 };
-        for (int i = 0; i < 4; i++)
-            kartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
-        kartlar.Controls.Add(Kart("Toplam arıza", _toplam, Color.DarkBlue), 0, 0);
-        kartlar.Controls.Add(Kart("Açık", _acik, Color.DarkOrange), 1, 0);
-        kartlar.Controls.Add(Kart("Çözülmüş / kapalı", _cozum, Color.SeaGreen), 2, 0);
-        kartlar.Controls.Add(Kart("Memnuniyet", _memnuniyet, Color.DarkSlateBlue), 3, 0);
+        for (int i = 0; i < 4; i++) kartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
+        kartlar.Controls.Add(YurtTema.OzetKart("Toplam arıza", _toplam, Color.DarkBlue), 0, 0);
+        kartlar.Controls.Add(YurtTema.OzetKart("Açık arıza", _acik, Color.DarkOrange), 1, 0);
+        kartlar.Controls.Add(YurtTema.OzetKart("Çözülmüş / kapalı", _cozum, Color.SeaGreen), 2, 0);
+        kartlar.Controls.Add(YurtTema.OzetKart("Memnuniyet", _memnuniyet, Color.DarkBlue), 3, 0);
         govde.Controls.Add(kartlar, 0, 2);
-
-        _bilgi.Dock = DockStyle.Fill;
-        _bilgi.ForeColor = Color.FromArgb(20, 46, 70);
-        _bilgi.Font = new Font("Segoe UI", 10);
+        _bilgi.Font = new Font("Segoe UI", 12); _bilgi.Dock = DockStyle.Fill; _bilgi.Tag = YurtTema.Soluk;
         _bilgi.Text = "Rapor hazırlanıyor...";
         govde.Controls.Add(_bilgi, 0, 3);
 
-        var view = new GridView(_grid);
-        _grid.MainView = view;
-        _grid.Dock = DockStyle.Fill;
-        view.OptionsBehavior.Editable = false;
-        view.OptionsView.ShowGroupPanel = false;
-        view.OptionsView.ShowAutoFilterRow = false;
-        view.OptionsView.ColumnAutoWidth = false;
-        view.Columns.AddVisible("Bolum", "Bölüm").Width = 155;
-        view.Columns.AddVisible("Kalem", "Gösterge / kayıt").Width = 220;
-        view.Columns.AddVisible("Toplam", "Toplam").Width = 75;
-        view.Columns.AddVisible("Acik", "Açık").Width = 65;
-        view.Columns.AddVisible("Cozulmus", "Çözülmüş").Width = 85;
-        view.Columns.AddVisible("Iptal", "İptal").Width = 65;
-        view.Columns.AddVisible("Bilgi", "Açıklama / ölçüm").Width = 430;
-        govde.Controls.Add(_grid, 0, 4);
+        var sekmeler = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, AutoScroll = true };
+        foreach (var ad in _aciklamalar.Keys)
+        {
+            var b = new SimpleButton { Text = ad, Width = ad == "Memnuniyet" ? 135 : 100, Height = 38 };
+            b.Click += (_, _) => SekmeGoster(ad);
+            _sekmeButonlari.Add(ad, b);
+            sekmeler.Controls.Add(b);
+        }
+        govde.Controls.Add(sekmeler, 0, 4);
+        _aciklama.Dock = DockStyle.Fill;
+        _aciklama.Font = new Font("Segoe UI", 10);
+        govde.Controls.Add(_aciklama, 0, 5);
+        govde.Controls.Add(_tabloAlani, 0, 6);
 
+        Tablo("Genel", ("Kalem", "Gösterge", 235), ("Bilgi", "Sonuç", 400));
+        foreach (var ad in new[] { "Kategori", "Blok", "Oda", "Aylık" })
+            Tablo(ad, ("Kalem", ad == "Aylık" ? "Ay" : ad, 190),
+                ("Toplam", "Toplam", 85), ("Acik", "Açık", 75),
+                ("Cozulmus", "Çözülmüş", 100), ("Iptal", "İptal", 70),
+                ("Bilgi", "Ortalama çözüm süresi", 260));
+        Tablo("Personel", ("Ad", "Personel", 220), ("Uzmanlik", "Uzmanlık", 220),
+            ("Musaitlik", "Müsaitlik", 150), ("Gorev", "Aktif görev", 125));
+        Tablo("Memnuniyet", ("Kategori", "Kategori", 180), ("Adet", "Puan sayısı", 110),
+            ("Ortalama", "Ort. / 5", 100), ("Bes", "5 ★", 65), ("Dort", "4 ★", 65),
+            ("Uc", "3 ★", 65), ("Iki", "2 ★", 65), ("Bir", "1 ★", 65));
+        _grafikAlan.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        _grafikAlan.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        _grafikAlan.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        _grafikAlan.Controls.Add(_kategoriGrafik, 0, 0);
+        _grafikAlan.Controls.Add(_ayGrafik, 1, 0);
+        _kategoriGrafik.MinimumSize = _ayGrafik.MinimumSize = new Size(350, 330);
+        _tabloAlani.Controls.Add(_grafikAlan);
+        SekmeGoster("Genel");
         _yenile.Click += async (_, _) => await YukleAsync();
         _baslangic.ValueChanged += (_, _) => RaporGecersiz();
         _bitis.ValueChanged += (_, _) => RaporGecersiz();
@@ -132,27 +136,33 @@ public class RaporFormu : XtraForm
         Shown += async (_, _) => await YukleAsync();
     }
 
-    private static Panel Kart(string baslik, Label deger, Color renk)
+    private void Tablo(string ad, params (string Alan, string Baslik, int Genislik)[] sutunlar)
     {
-        var panel = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Color.White,
-            Padding = new Padding(12),
-            Margin = new Padding(4)
-        };
-        var etiket = new Label
-        {
-            Text = baslik, Dock = DockStyle.Top, Height = 27,
-            Font = new Font("Segoe UI", 11)
-        };
-        deger.Text = "—";
-        deger.Dock = DockStyle.Fill;
-        deger.ForeColor = renk;
-        deger.Font = new Font("Segoe UI", 21, FontStyle.Bold);
-        panel.Controls.Add(deger);
-        panel.Controls.Add(etiket);
-        return panel;
+        var grid = new GridControl { Dock = DockStyle.Fill, Visible = false };
+        var view = new GridView(grid);
+        grid.MainView = view;
+        view.OptionsBehavior.Editable = false;
+        view.OptionsView.ShowGroupPanel = false;
+        view.OptionsView.ColumnAutoWidth = false;
+        foreach (var s in sutunlar)
+            view.Columns.AddVisible(s.Alan, s.Baslik).Width = s.Genislik;
+        YurtTablo.Uyarla(grid, view, ad != "Genel");
+        _tabloAlani.Controls.Add(grid);
+        _tablolar.Add(ad, grid);
+    }
+
+    private void SekmeGoster(string ad)
+    {
+        _secili = ad;
+        foreach (var t in _tablolar) t.Value.Visible = t.Key == ad;
+        foreach (var b in _sekmeButonlari)
+            b.Value.Tag = b.Key == ad ? YurtTema.AnaButon : null;
+        _grafikAlan.Visible = ad == "Grafikler";
+        if (ad == "Grafikler") { _grafikAlan.BringToFront(); _kategoriGrafik.Invalidate(); _ayGrafik.Invalidate(); }
+        else _tablolar[ad].BringToFront();
+        _aciklama.Text = _aciklamalar[ad] + (ad == "Grafikler" ? "" : "  |  PDF / Excel: seçili bölüm");
+        _pdf.Enabled = _excel.Enabled = _raporHazir && ad != "Grafikler";
+        if (IsHandleCreated) YurtTema.Uygula(this);
     }
 
     private void RaporGecersiz()
@@ -160,6 +170,10 @@ public class RaporFormu : XtraForm
         _raporHazir = false;
         _pdf.Enabled = _excel.Enabled = false;
         _bilgi.Text = "Tarih aralığı değişti. Raporu getir düğmesine basın.";
+        _toplam.Text = _acik.Text = _cozum.Text = _memnuniyet.Text = "—";
+        foreach (var grid in _tablolar.Values) grid.DataSource = null;
+        _kategoriGrafik.Veri(Array.Empty<(string,int,int)>());
+        _ayGrafik.Veri(Array.Empty<(string,int,int)>());
     }
 
     private static DateTime Yerel(DateTime tarih) =>
@@ -196,6 +210,16 @@ public class RaporFormu : XtraForm
             OrtalamaSure(liste));
     }
 
+    public record PuanSatiri(string Kategori, int Adet, string Ortalama, int Bes, int Dort, int Uc, int Iki, int Bir);
+
+    private static PuanSatiri PuanOzeti(string kategori, IEnumerable<RaporDegerlendirmeKaydi> kaynak)
+    {
+        var p = kaynak.ToList();
+        return new(kategori, p.Count, p.Count == 0 ? "—" : p.Average(a => a.Puan).ToString("0.00"),
+            p.Count(a => a.Puan == 5), p.Count(a => a.Puan == 4), p.Count(a => a.Puan == 3),
+            p.Count(a => a.Puan == 2), p.Count(a => a.Puan == 1));
+    }
+
     private async Task YukleAsync()
     {
         if (_yukleniyor) return;
@@ -206,14 +230,10 @@ public class RaporFormu : XtraForm
             XtraMessageBox.Show("Başlangıç tarihi bitişten sonra olamaz.");
             return;
         }
-
         _yukleniyor = true;
-        _raporHazir = false;
-        _yenile.Enabled = _pdf.Enabled = _excel.Enabled = false;
-        _baslangic.Enabled = _bitis.Enabled = false;
+        RaporGecersiz();
+        _yenile.Enabled = _baslangic.Enabled = _bitis.Enabled = false;
         _bilgi.Text = "Rapor hazırlanıyor...";
-        _grid.DataSource = null;
-
         try
         {
             var arizaTask = ArizaApiClient.ListeleAsync(_oturum);
@@ -223,66 +243,64 @@ public class RaporFormu : XtraForm
             if (IsDisposed || Disposing) return;
 
             var arizalar = (await arizaTask)
-                .Where(a => Yerel(a.OlusturmaTarihi).Date >= bas &&
-                            Yerel(a.OlusturmaTarihi).Date <= son)
+                .Where(a => Yerel(a.OlusturmaTarihi).Date >= bas && Yerel(a.OlusturmaTarihi).Date <= son)
                 .ToList();
-            var idler = arizalar.Select(a => a.Id).ToHashSet();
+            var kategoriler = arizalar.ToDictionary(a => a.Id, a => a.Kategori);
             var puanlar = (await puanTask)
-                .Where(a => idler.Contains(a.ArizaId) && a.Puan >= 1 && a.Puan <= 5)
-                .ToList();
+                .Where(a => kategoriler.ContainsKey(a.ArizaId) && a.Puan >= 1 && a.Puan <= 5).ToList();
             var personeller = await personelTask;
-            var satirlar = new List<RaporSatiri>();
-            var toplam = arizalar.Count;
-            var acik = arizalar.Count(AcikMi);
-            var cozulmus = arizalar.Count(CozulmusMu);
-            var iptal = arizalar.Count(a => a.Durum == ArizaDurumu.IptalEdildi);
-            var oran = toplam - iptal == 0 ? "—" : $"%{100.0 * cozulmus / (toplam - iptal):0.0}";
-            var memnuniyet = puanlar.Count == 0 ? "—" : $"{puanlar.Average(a => a.Puan):0.0}/5";
-
-            _toplam.Text = toplam.ToString();
-            _acik.Text = acik.ToString();
-            _cozum.Text = cozulmus.ToString();
-            _memnuniyet.Text = memnuniyet;
-
-            satirlar.Add(new("Genel", "Rapor dönemi", null, null, null, null,
-                $"{bas:dd.MM.yyyy} – {son:dd.MM.yyyy} | Oluşturulma tarihine göre"));
-            satirlar.Add(Grupla("Genel", "Tüm arızalar", arizalar));
-            satirlar.Add(new("Genel", "Çözülme oranı", null, null, null, null,
-                $"{oran} (iptaller hariç)"));
-            satirlar.Add(new("Genel", "Acil açık arızalar", arizalar.Count(a => AcikMi(a) && a.Oncelik == Oncelik.Acil),
-                null, null, null, ""));
-            satirlar.Add(new("Genel", "Memnuniyet", puanlar.Count, null, null, null,
-                $"{memnuniyet} | Değerlendirme sayısı: {puanlar.Count}"));
-
-            foreach (var g in arizalar.GroupBy(a => a.Kategori).OrderByDescending(g => g.Count()).ThenBy(g => g.Key))
-                satirlar.Add(Grupla("Kategori", g.Key, g));
-
-            foreach (var g in arizalar.GroupBy(a => $"{a.Blok}-{a.OdaNumarasi}").OrderByDescending(g => g.Count()).ThenBy(g => g.Key))
-                satirlar.Add(Grupla("Oda", g.Key, g));
-
-            foreach (var p in personeller.Where(p => p.AktifMi)
-                         .OrderByDescending(p => p.AktifGorevSayisi).ThenBy(p => p.Ad).ThenBy(p => p.Id))
-                satirlar.Add(new("Personel (güncel)", $"{p.Ad} {p.Soyad} (#{p.Id})",
-                    null, p.AktifGorevSayisi, null, null,
-                    $"{p.UzmanlikAlani} | {(p.MusaitMi ? "Müsait" : "Müsait değil")} | Tüm tarihler"));
-
-            for (int puan = 5; puan >= 1; puan--)
+            int toplam = arizalar.Count, acik = arizalar.Count(AcikMi), cozum = arizalar.Count(CozulmusMu);
+            int iptal = arizalar.Count(a => a.Durum == ArizaDurumu.IptalEdildi);
+            string oran = toplam == iptal ? "—" : $"%{100.0 * cozum / (toplam - iptal):0.0}";
+            string mem = puanlar.Count == 0 ? "—" : $"{puanlar.Average(a => a.Puan):0.0}/5";
+            _toplam.Text = toplam.ToString(); _acik.Text = acik.ToString();
+            _cozum.Text = cozum.ToString(); _memnuniyet.Text = mem;
+            _tablolar["Genel"].DataSource = new[]
             {
-                int adet = puanlar.Count(a => a.Puan == puan);
-                satirlar.Add(new("Değerlendirme", $"{puan} yıldız", adet, null, null, null,
-                    puanlar.Count == 0 ? "Değerlendirme yok" : $"%{100.0 * adet / puanlar.Count:0.0}"));
-            }
+                new { Kalem = "Rapor dönemi", Bilgi = $"{bas:dd.MM.yyyy} – {son:dd.MM.yyyy} (arıza oluşturma tarihi)" },
+                new { Kalem = "Toplam arıza", Bilgi = toplam.ToString() },
+                new { Kalem = "Açık arıza", Bilgi = acik.ToString() },
+                new { Kalem = "Çözülmüş / kapalı", Bilgi = cozum.ToString() },
+                new { Kalem = "İptal edilen", Bilgi = iptal.ToString() },
+                new { Kalem = "Çözülme oranı", Bilgi = $"{oran} (iptaller hariç)" },
+                new { Kalem = "Acil açık arızalar", Bilgi = arizalar.Count(a => AcikMi(a) && a.Oncelik == Oncelik.Acil).ToString() },
+                new { Kalem = "Ortalama çözüm süresi", Bilgi = OrtalamaSure(arizalar) },
+                new { Kalem = "Memnuniyet", Bilgi = $"{mem} · {puanlar.Count} değerlendirme" }
+            }.ToList();
 
-            _grid.DataSource = satirlar;
-            _bilgi.Text = $"{bas:dd.MM.yyyy} – {son:dd.MM.yyyy} | Çözüm süresi: {OrtalamaSure(arizalar)}\n" +
-                          "Personel iş yükü güncel ve tüm tarihler içindir; değerlendirmeler seçilen arızalara aittir.";
+            void Dagilim(string ad, Func<ArizaApiKaydi, string> anahtar, bool kronolojik = false)
+            {
+                var gruplar = arizalar.GroupBy(anahtar);
+                var sirali = kronolojik ? gruplar.OrderBy(g => g.Key) :
+                    gruplar.OrderByDescending(g => g.Count()).ThenBy(g => g.Key);
+                _tablolar[ad].DataSource = sirali.Select(g => Grupla(ad, g.Key, g)).ToList();
+            }
+            Dagilim("Kategori", a => a.Kategori);
+            Dagilim("Blok", a => a.Blok);
+            Dagilim("Oda", a => $"{a.Blok}-{a.OdaNumarasi}");
+            Dagilim("Aylık", a => Yerel(a.OlusturmaTarihi).ToString("yyyy-MM"), true);
+            _kategoriGrafik.Veri(arizalar.GroupBy(a => a.Kategori).OrderByDescending(g => g.Count()).Take(8).Select(g => (g.Key, g.Count(), g.Count(CozulmusMu))));
+            _ayGrafik.Veri(arizalar.GroupBy(a => Yerel(a.OlusturmaTarihi).ToString("yyyy-MM")).OrderBy(g => g.Key).TakeLast(6).Select(g => (g.Key, g.Count(), g.Count(CozulmusMu))));
+
+            _tablolar["Personel"].DataSource = personeller.Where(p => p.AktifMi)
+                .OrderByDescending(p => p.AktifGorevSayisi).ThenBy(p => p.Ad).ThenBy(p => p.Id)
+                .Select(p => new { Ad = $"{p.Ad} {p.Soyad} (#{p.Id})", Uzmanlik = p.UzmanlikAlani,
+                    Musaitlik = p.MusaitMi ? "Müsait" : "Müsait değil", Gorev = p.AktifGorevSayisi }).ToList();
+
+            var memnuniyet = new List<PuanSatiri> { PuanOzeti("Tüm kategoriler", puanlar) };
+            var puanGruplari = puanlar.ToLookup(p => kategoriler[p.ArizaId]);
+            foreach (var kategori in kategoriler.Values.Distinct().OrderBy(k => k))
+                memnuniyet.Add(PuanOzeti(kategori, puanGruplari[kategori]));
+            _tablolar["Memnuniyet"].DataSource = memnuniyet;
+
+            _bilgi.Text = $"{bas:dd.MM.yyyy} – {son:dd.MM.yyyy} · {puanlar.Count} değerlendirme · Çözülme: {oran}";
             _raporHazir = true;
         }
         catch
         {
             if (!IsDisposed && !Disposing)
             {
-                _toplam.Text = _acik.Text = _cozum.Text = _memnuniyet.Text = "—";
+                RaporGecersiz();
                 _bilgi.Text = "Rapor yüklenemedi.";
                 XtraMessageBox.Show("Rapor verileri alınamadı. API bağlantısını ve yönetici oturumunu kontrol edin.");
             }
@@ -293,20 +311,20 @@ public class RaporFormu : XtraForm
             if (!IsDisposed && !Disposing)
             {
                 _yenile.Enabled = _baslangic.Enabled = _bitis.Enabled = true;
-                _pdf.Enabled = _excel.Enabled = _raporHazir;
+                _pdf.Enabled = _excel.Enabled = _raporHazir && _secili != "Grafikler";
             }
         }
     }
 
     private void DisaAktar(bool pdf)
     {
-        if (!_raporHazir || _yukleniyor) return;
+        if (!_raporHazir || _yukleniyor || _secili == "Grafikler") return;
         using var dosya = new SaveFileDialog
         {
             Filter = pdf ? "PDF belgesi (*.pdf)|*.pdf" : "Excel çalışma kitabı (*.xlsx)|*.xlsx",
             DefaultExt = pdf ? "pdf" : "xlsx",
             AddExtension = true,
-            FileName = $"YurtDestek_Rapor_{_baslangic.Value:yyyyMMdd}_{_bitis.Value:yyyyMMdd}"
+            FileName = $"YurtDestek_{_secili}_{_baslangic.Value:yyyyMMdd}_{_bitis.Value:yyyyMMdd}"
         };
         if (dosya.ShowDialog(this) != DialogResult.OK) return;
         string gecici = System.IO.Path.Combine(
@@ -314,8 +332,9 @@ public class RaporFormu : XtraForm
             "YurtDestek-" + Guid.NewGuid().ToString("N") + (pdf ? ".pdf" : ".xlsx"));
         try
         {
-            if (pdf) _grid.ExportToPdf(gecici);
-            else _grid.ExportToXlsx(gecici);
+            var grid = _tablolar[_secili];
+            if (pdf) grid.ExportToPdf(gecici);
+            else grid.ExportToXlsx(gecici);
 
             if (!System.IO.File.Exists(gecici) || new System.IO.FileInfo(gecici).Length == 0)
                 throw new InvalidOperationException("Dışa aktarım dosyası oluşturulamadı.");

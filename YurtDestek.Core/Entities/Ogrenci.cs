@@ -11,6 +11,9 @@ public class Ogrenci : Kisi
 
     public int OdaId { get; set; }
 
+    // Oda içinde 1..Kapasite; eski kayıtlarda yönetici doğrulayana kadar null.
+    public int? YatakNumarasi { get; set; }
+
     public Oda Oda { get; set; } = null!;
 
     public DateTime KayitTarihi { get; set; }

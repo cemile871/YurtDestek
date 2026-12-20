@@ -35,6 +35,19 @@ public class ArizaController : ControllerBase
                 YoneticiMi));
     }
 
+    [HttpGet("sayfa")]
+    public async Task<IActionResult> Sayfa([FromQuery] int sayfa = 0, [FromQuery] int durum = 0,
+        [FromQuery] int oncelik = 0, [FromQuery] int siralama = 0,
+        [FromQuery] string? kategori = null, [FromQuery] string? blok = null,
+        [FromQuery] string? personel = null, [FromQuery] string? arama = null,
+        CancellationToken ct = default)
+    {
+        if (arama?.Length > 200 || kategori?.Length > 100 || blok?.Length > 50 || personel?.Length > 210)
+            return BadRequest(new { mesaj = "Filtre uzunluğu geçersiz." });
+        return Ok(await _arizaService.SayfalaAsync(KullaniciId, YoneticiMi,
+            sayfa, durum, oncelik, siralama, kategori, blok, personel, arama, ct));
+    }
+
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Detay(int id)
     {

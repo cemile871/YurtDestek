@@ -5,7 +5,7 @@ using YurtDestek.Core.Enums;
 
 namespace YurtDestek.Desktop;
 
-public class YoneticiArizaIslemFormu : XtraForm
+public class YoneticiArizaIslemFormu : YurtFormu
 {
     private readonly OturumBilgisi _oturum;
     private readonly ArizaApiKaydi _ariza;
@@ -22,7 +22,8 @@ public class YoneticiArizaIslemFormu : XtraForm
         _ariza = ariza;
 
         Text = "YurtDestek | Arıza yönetimi";
-        ClientSize = new Size(700, 750);
+        ClientSize = new Size(720, 730);
+        MinimumSize = new Size(570, 480);
         StartPosition = FormStartPosition.CenterParent;
 
         _govde.Dock = DockStyle.Fill;
@@ -35,7 +36,7 @@ public class YoneticiArizaIslemFormu : XtraForm
         EtiketEkle($"#{ariza.Id} - {ariza.Baslik}", 22, 55);
         EtiketEkle($"Oda: {ariza.Blok}-{ariza.OdaNumarasi}", 12, 35);
         EtiketEkle($"Öğrenci: {ariza.OgrenciAdSoyad}", 12, 35);
-        EtiketEkle($"Durum: {ariza.Durum}", 12, 35);
+        EtiketEkle($"Durum: {YurtTema.DurumMetni(ariza.Durum)}", 12, 35);
         EtiketEkle(
     $"Atanan personel: {ariza.PersonelAdSoyad ?? "Henüz atanmadı"}",
     12, 35);
@@ -103,6 +104,7 @@ public class YoneticiArizaIslemFormu : XtraForm
 
             var durumButonu = new SimpleButton
             {
+                Tag = YurtTema.AnaButon,
                 Text = sonrakiDurum.Value switch
                 {
                     ArizaDurumu.Inceleniyor => "İncelemeye al",

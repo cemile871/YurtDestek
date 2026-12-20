@@ -14,7 +14,9 @@ public record OdaListeModel(
     int Kapasite,
     int KalanSayisi,
     int BosYatakSayisi,
-    bool AktifMi);
+    bool AktifMi,
+    List<int>? DoluYatakNumaralari = null,
+    int YatagiBelirsizOgrenciSayisi = 0);
 
 public record OgrenciListeModel(
     int Id,
@@ -26,9 +28,11 @@ public record OgrenciListeModel(
     string OdaNumarasi,
     string Blok,
     bool AktifMi,
-    bool HesapEtkinMi);
+    bool HesapEtkinMi,
+    int? YatakNumarasi = null);
 
 public record OgrenciGuncelleModel(
     string Ad,
     string Soyad,
-    int OdaId);
+    int OdaId,
+    int? YatakNumarasi = null);

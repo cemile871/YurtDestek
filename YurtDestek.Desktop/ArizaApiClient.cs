@@ -1,4 +1,4 @@
-using System.Net.Http;
+﻿using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -24,8 +24,28 @@ public record ArizaApiKaydi(
     public string? CozumAciklamasi { get; init; }
     public DateTime? CozulmeTarihi { get; init; }
 }
+public record ArizaSayfaCevabi(List<ArizaApiKaydi> Kayitlar, int Toplam, int Acik, int Cozulmus,
+    int AcilAcik, int Gecikmis, int FiltreliToplam, int Sayfa,
+    List<string> Kategoriler, List<string> Bloklar, List<string> Personeller);
+
 public static class ArizaApiClient
 {
+    public static async Task<ArizaSayfaCevabi> SayfaAsync(OturumBilgisi oturum, int sayfa, int durum,
+        int oncelik, int siralama, string kategori, string blok, string personel, string arama, CancellationToken ct)
+    {
+        var url = $"api/ariza/sayfa?sayfa={sayfa}&durum={durum}&oncelik={oncelik}&siralama={siralama}" +
+            $"&kategori={Uri.EscapeDataString(kategori)}&blok={Uri.EscapeDataString(blok)}" +
+            $"&personel={Uri.EscapeDataString(personel)}&arama={Uri.EscapeDataString(arama)}";
+        using var istek = new HttpRequestMessage(HttpMethod.Get, url);
+        istek.Headers.Authorization = new AuthenticationHeaderValue("Bearer", oturum.Token);
+        using var cevap = await ApiClient.Http.SendAsync(istek, ct);
+        cevap.EnsureSuccessStatusCode();
+        var ayarlar = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        ayarlar.Converters.Add(new JsonStringEnumConverter());
+        return await cevap.Content.ReadFromJsonAsync<ArizaSayfaCevabi>(ayarlar, ct)
+            ?? throw new InvalidOperationException("Sunucudan yanıt alınamadı.");
+    }
+
     public static async Task<List<ArizaApiKaydi>> ListeleAsync(
         OturumBilgisi oturum)
     {

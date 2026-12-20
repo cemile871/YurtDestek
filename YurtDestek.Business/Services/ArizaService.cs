@@ -82,6 +82,59 @@ public class ArizaService
             .ToListAsync();
     }
 
+    public async Task<ArizaSayfaModel> SayfalaAsync(int kullaniciId, bool yoneticiMi,
+        int sayfa, int durum, int oncelik, int siralama, string? kategori,
+        string? blok, string? personel, string? arama, CancellationToken ct)
+    {
+        const int boyut = 50;
+        var tum = ErisilebilirArizalar(kullaniciId, yoneticiMi).AsNoTracking();
+        var acik = tum.Where(x => x.Durum == ArizaDurumu.Bildirildi ||
+            x.Durum == ArizaDurumu.Inceleniyor || x.Durum == ArizaDurumu.PersonelAtandi ||
+            x.Durum == ArizaDurumu.Islemde || x.Durum == ArizaDurumu.TekrarAcildi);
+        var cozulmus = tum.Where(x => x.Durum == ArizaDurumu.Cozuldu || x.Durum == ArizaDurumu.Kapatildi);
+        var acil = acik.Where(x => x.Oncelik == Oncelik.Acil);
+        var esik = DateTime.UtcNow.AddHours(-48);
+        var gecikmis = acik.Where(x => x.OlusturmaTarihi < esik);
+        var q = durum switch
+        {
+            1 => acik, 2 => tum.Where(x => x.Durum == ArizaDurumu.Islemde),
+            3 => cozulmus, 4 => acil, 5 => gecikmis,
+            6 => tum.Where(x => x.Durum == ArizaDurumu.IptalEdildi), _ => tum
+        };
+        if (oncelik >= 1 && oncelik <= 4)
+        {
+            var sec = oncelik switch { 1 => Oncelik.Dusuk, 2 => Oncelik.Normal,
+                3 => Oncelik.Yuksek, _ => Oncelik.Acil };
+            q = q.Where(x => x.Oncelik == sec);
+        }
+        if (!string.IsNullOrWhiteSpace(kategori)) q = q.Where(x => x.Kategori.Ad == kategori);
+        if (yoneticiMi && !string.IsNullOrWhiteSpace(blok)) q = q.Where(x => x.Oda.Blok == blok);
+        if (yoneticiMi && !string.IsNullOrWhiteSpace(personel))
+            q = q.Where(x => (x.Personel == null ? "Atanmadı" : x.Personel.Ad + " " + x.Personel.Soyad) == personel);
+        if (!string.IsNullOrWhiteSpace(arama))
+        {
+            var metin = arama.Trim().ToLower();
+            bool sayiMi = int.TryParse(metin, out int no);
+            q = q.Where(x => (sayiMi && x.Id == no) ||
+                x.Baslik.ToLower().Contains(metin) || x.Kategori.Ad.ToLower().Contains(metin) ||
+                (yoneticiMi && ((x.Ogrenci.Ad + " " + x.Ogrenci.Soyad).ToLower().Contains(metin) ||
+                (x.Oda.Blok + "-" + x.Oda.OdaNumarasi).ToLower().Contains(metin))));
+        }
+        int filtreli = await q.CountAsync(ct);
+        sayfa = Math.Clamp(sayfa, 0, Math.Max(0, (filtreli-1)/boyut));
+        var sirali = siralama switch {
+            1 => q.OrderByDescending(x => x.Id),
+            2 => q.OrderByDescending(x => x.OlusturmaTarihi).ThenByDescending(x => x.Id),
+            3 => q.OrderBy(x => x.OlusturmaTarihi).ThenBy(x => x.Id),
+            _ => q.OrderBy(x => x.Id) };
+        var kayitlar = await ListeModelineDonustur(sirali.Skip(sayfa*boyut).Take(boyut)).ToListAsync(ct);
+        return new ArizaSayfaModel(kayitlar, await tum.CountAsync(ct), await acik.CountAsync(ct),
+            await cozulmus.CountAsync(ct), await acil.CountAsync(ct), await gecikmis.CountAsync(ct), filtreli, sayfa,
+            await tum.Select(x => x.Kategori.Ad).Distinct().OrderBy(x => x).ToListAsync(ct),
+            yoneticiMi ? await tum.Select(x => x.Oda.Blok).Distinct().OrderBy(x => x).ToListAsync(ct) : new List<string>(),
+            yoneticiMi ? await tum.Select(x => x.Personel == null ? "Atanmadı" : x.Personel.Ad + " " + x.Personel.Soyad).Distinct().OrderBy(x => x).ToListAsync(ct) : new List<string>());
+    }
+
     public async Task<ArizaListeModel?> DetayAsync(
         int id,
         int kullaniciId,

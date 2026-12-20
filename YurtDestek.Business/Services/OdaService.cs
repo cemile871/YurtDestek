@@ -31,7 +31,10 @@ public class OdaService
                 x.Ogrenciler.Count(o => o.AktifMi),
                 x.Kapasite -
                     x.Ogrenciler.Count(o => o.AktifMi),
-                x.AktifMi))
+                x.AktifMi,
+                x.Ogrenciler.Where(o => o.AktifMi && o.YatakNumarasi.HasValue)
+                    .Select(o => o.YatakNumarasi!.Value).OrderBy(n => n).ToList(),
+                x.Ogrenciler.Count(o => o.AktifMi && o.YatakNumarasi == null)))
             .ToListAsync();
     }
 
@@ -127,6 +130,10 @@ public class OdaService
             return new(false,
                 "Kapasite mevcut ogrenci sayisindan az olamaz.");
         }
+
+        if (await _context.Ogrenciler.AnyAsync(x => x.OdaId == id &&
+            x.AktifMi && x.YatakNumarasi > model.Kapasite))
+            return new(false, "Yeni kapasite mevcut bir yatak numarasını dışarıda bırakıyor. Önce öğrenciyi başka yatağa alın.");
 
         oda.OdaNumarasi = numara;
         oda.Blok = blok;

@@ -34,3 +34,7 @@ public record ArizaKayitSonucu(
     bool Basarili,
     string Mesaj,
     int? ArizaId = null);
+
+public record ArizaSayfaModel(List<ArizaListeModel> Kayitlar, int Toplam, int Acik, int Cozulmus,
+    int AcilAcik, int Gecikmis, int FiltreliToplam, int Sayfa,
+    List<string> Kategoriler, List<string> Bloklar, List<string> Personeller);

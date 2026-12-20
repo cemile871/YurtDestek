@@ -7,7 +7,8 @@ public record OgrenciKayitModel(
     string Soyad,
     string OgrenciNumarasi,
     string Telefon,
-    int OdaId);
+    int OdaId,
+    int? YatakNumarasi = null);
 
 public record GirisModel(
     string KullaniciAdi,

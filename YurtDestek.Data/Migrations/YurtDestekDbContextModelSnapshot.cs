@@ -503,6 +503,9 @@ namespace YurtDestek.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int?>("YatakNumarasi")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("KullaniciId")
@@ -513,7 +516,14 @@ namespace YurtDestek.Data.Migrations
                     b.HasIndex("OgrenciNumarasi")
                         .IsUnique();
 
-                    b.ToTable("Ogrenciler");
+                    b.HasIndex("OdaId", "YatakNumarasi")
+                        .IsUnique()
+                        .HasFilter("\"AktifMi\" = TRUE AND \"YatakNumarasi\" IS NOT NULL");
+
+                    b.ToTable("Ogrenciler", t =>
+                        {
+                            t.HasCheckConstraint("CK_Ogrenci_YatakNumarasi", "\"YatakNumarasi\" IS NULL OR \"YatakNumarasi\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("YurtDestek.Core.Entities.Personel", b =>

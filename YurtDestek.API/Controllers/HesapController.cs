@@ -118,8 +118,14 @@ public class HesapController : ControllerBase
 
     [Authorize]
     [HttpGet("ben")]
-    public IActionResult Ben()
+    public async Task<IActionResult> Ben()
     {
+        int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int id);
+        var ogrenci = await _context.Ogrenciler.AsNoTracking()
+            .Where(x => x.KullaniciId == id && x.AktifMi && x.Kullanici.AktifMi)
+            .Select(x => new { x.OgrenciNumarasi, x.Oda.Blok, x.Oda.OdaNumarasi, x.YatakNumarasi })
+            .FirstOrDefaultAsync();
+        if (User.IsInRole("Ogrenci") && ogrenci == null) return Unauthorized();
         return Ok(new
         {
             kullaniciId = User.FindFirstValue(
@@ -128,7 +134,11 @@ public class HesapController : ControllerBase
             kullaniciAdi = User.Identity?.Name,
 
             rol = User.FindFirstValue(
-                ClaimTypes.Role)
+                ClaimTypes.Role),
+            ogrenciNumarasi = ogrenci?.OgrenciNumarasi,
+            blok = ogrenci?.Blok,
+            odaNumarasi = ogrenci?.OdaNumarasi,
+            yatakNumarasi = ogrenci?.YatakNumarasi
         });
     }
 

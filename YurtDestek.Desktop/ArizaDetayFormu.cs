@@ -1,11 +1,11 @@
-using DevExpress.XtraEditors;
+﻿using DevExpress.XtraEditors;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
 
 namespace YurtDestek.Desktop;
 
-public class ArizaDetayFormu : XtraForm
+public class ArizaDetayFormu : YurtFormu
 {
     private readonly OturumBilgisi _oturum;
     private readonly int _arizaId;
@@ -29,7 +29,7 @@ public class ArizaDetayFormu : XtraForm
         _arizaId = arizaId;
 
         Text = "YurtDestek | Arıza detayı";
-        ClientSize = new Size(850, 600);
+        ClientSize = new Size(980, 680);
         MinimumSize = new Size(750, 500);
         StartPosition = FormStartPosition.CenterParent;
 
@@ -81,13 +81,18 @@ public class ArizaDetayFormu : XtraForm
         };
 
         fotoPanel.ColumnStyles.Add(
-            new ColumnStyle(SizeType.Percent, 30));
+            new ColumnStyle(SizeType.Percent, 24));
 
         fotoPanel.ColumnStyles.Add(
-            new ColumnStyle(SizeType.Percent, 70));
+            new ColumnStyle(SizeType.Percent, 76));
 
         _fotograflar.Dock = DockStyle.Fill;
-        _fotograflar.DisplayMember = "DosyaAdi";
+        _fotograflar.FormattingEnabled = true;
+        _fotograflar.Format += (_, e) =>
+        {
+            if (e.ListItem is FotografListeKaydi f)
+                e.Value = "Fotoğraf #" + f.Id;
+        };
 
         _fotograflar.SelectedIndexChanged += async (_, _) =>
             await FotografGosterAsync();
@@ -127,8 +132,8 @@ public class ArizaDetayFormu : XtraForm
 
             _bilgiler.Text =
                 $"Kategori: {ariza.Kategori}   |   " +
-                $"Durum: {ariza.Durum}   |   " +
-                $"Öncelik: {ariza.Oncelik}";
+                $"Durum: {YurtTema.DurumMetni(ariza.Durum)}   |   " +
+                $"Öncelik: {YurtTema.OncelikMetni(ariza.Oncelik)}";
 
             _aciklama.Text = ariza.Aciklama;
 

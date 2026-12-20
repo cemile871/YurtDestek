@@ -1,4 +1,4 @@
-using System.Net.Http;
+﻿using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
@@ -12,10 +12,11 @@ public record OdaKaydi(
     int Kapasite,
     int KalanSayisi,
     int BosYatakSayisi,
-    bool AktifMi)
+    bool AktifMi,
+    List<int>? DoluYatakNumaralari = null,
+    int YatagiBelirsizOgrenciSayisi = 0)
 {
-    public string Gorunum =>
-        $"{Blok}-{OdaNumarasi} (Boş yatak: {BosYatakSayisi})";
+    public string Gorunum => $"{Blok}-{OdaNumarasi}";
 }
 
 public record OgrenciKaydi(
@@ -28,7 +29,11 @@ public record OgrenciKaydi(
     string OdaNumarasi,
     string Blok,
     bool AktifMi,
-    bool HesapEtkinMi);
+    bool HesapEtkinMi,
+    int? YatakNumarasi = null)
+{
+    public string YatakGorunum => YatakNumarasi?.ToString() ?? "Atanmamış";
+}
 
 public record PersonelKaydi(
     int Id,

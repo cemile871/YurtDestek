@@ -112,6 +112,10 @@ public class HesapService
                     "Odanin kapasitesi dolu.");
             }
 
+            var yatakHatasi = await YatakAtamaService.KontrolAsync(
+                _context, oda, model.YatakNumarasi);
+            if (yatakHatasi != null) return new(false, yatakHatasi);
+
             var kullanici = new Kullanici
             {
                 KullaniciAdi = numara,
@@ -127,14 +131,26 @@ public class HesapService
                 Telefon = telefon,
                 OgrenciNumarasi = numara,
                 OdaId = model.OdaId,
+                YatakNumarasi = model.YatakNumarasi,
                 Kullanici = kullanici,
                 AktifMi = true
             };
 
             _context.Ogrenciler.Add(ogrenci);
 
-            await _context.SaveChangesAsync();
-            await transaction.CommitAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+            }
+            catch (DbUpdateException)
+            {
+                return new(false, "Kayıt sırasında çakışma oluştu. Listeyi yenileyip tekrar deneyin.");
+            }
+            catch (System.Data.Common.DbException)
+            {
+                return new(false, "Kayıt sırasında çakışma oluştu. Listeyi yenileyip tekrar deneyin.");
+            }
         }
 
         var yeniKullanici = await _context.Kullanicilar

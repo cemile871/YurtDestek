@@ -1,4 +1,4 @@
-namespace YurtDestek.Desktop;
+﻿namespace YurtDestek.Desktop;
 
 internal static class Program
 {
@@ -6,6 +6,7 @@ internal static class Program
     static void Main()
     {
         ApplicationConfiguration.Initialize();
+        YurtTema.Baslat();
 
         while (true)
         {

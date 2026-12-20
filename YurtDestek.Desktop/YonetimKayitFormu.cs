@@ -4,7 +4,7 @@ using System.Windows.Forms;
 
 namespace YurtDestek.Desktop;
 
-public class YonetimKayitFormu : XtraForm
+public class YonetimKayitFormu : YurtFormu
 {
     private readonly TableLayoutPanel _alanlar = new();
     private readonly SimpleButton _kaydet = new();

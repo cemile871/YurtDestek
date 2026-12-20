@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 namespace YurtDestek.Desktop;
 
-public class YonetimListesiFormu<T> : XtraForm where T : class
+public class YonetimListesiFormu<T> : YurtFormu where T : class
 {
     protected readonly OturumBilgisi Oturum;
 
@@ -16,6 +16,15 @@ public class YonetimListesiFormu<T> : XtraForm where T : class
     private readonly GridView _view;
     private readonly FlowLayoutPanel _butonlar = new();
     private readonly TableLayoutPanel _govde = new();
+    private List<T> _tumKayitlar = new();
+    private readonly System.Windows.Forms.ComboBox _blokFiltre = new() { Width = 165, DropDownStyle = ComboBoxStyle.DropDownList };
+    private Func<T, string>? _blokSec;
+    private Func<T, string>? _aramaSec;
+    private readonly TextEdit _arama = new() { Width = 215 };
+    private readonly Label _sayfaBilgisi = new() { AutoSize = false, Width = 210, Height = 42, TextAlign = ContentAlignment.MiddleLeft };
+    private readonly SimpleButton _onceki = new() { Text = "‹ Önceki", Width = 100, Height = 40 };
+    private readonly SimpleButton _sonraki = new() { Text = "Sonraki ›", Width = 100, Height = 40 };
+    private int _sayfa;
 
     protected YonetimListesiFormu(
         OturumBilgisi oturum,
@@ -40,7 +49,7 @@ public class YonetimListesiFormu<T> : XtraForm where T : class
             new RowStyle(SizeType.Absolute, 65));
 
         _govde.RowStyles.Add(
-            new RowStyle(SizeType.Absolute, 60));
+            new RowStyle(SizeType.Absolute, 100));
 
         _govde.RowStyles.Add(
             new RowStyle(SizeType.Percent, 100));
@@ -56,6 +65,7 @@ public class YonetimListesiFormu<T> : XtraForm where T : class
         _govde.Controls.Add(etiket, 0, 0);
 
         _butonlar.Dock = DockStyle.Fill;
+        _butonlar.AutoScroll = true;
 
         _govde.Controls.Add(_butonlar, 0, 1);
 
@@ -76,7 +86,46 @@ public class YonetimListesiFormu<T> : XtraForm where T : class
         ButonEkle("Yenile", YenileAsync);
 
         Shown += async (_, _) =>
+        {
+            YurtTablo.Uyarla(_grid, _view, _aramaSec == null);
             await CalistirAsync(YenileAsync);
+        };
+    }
+
+    protected void BlokFiltresiEkle(Func<T, string> sec, Func<T, string> aramaSec)
+    {
+        _blokSec = sec; _aramaSec = aramaSec;
+        _view.OptionsCustomization.AllowSort = false;
+        _arama.Properties.NullValuePrompt = "Ad, numara, oda ara";
+        _arama.Properties.AutoHeight = false; _arama.Height = 38;
+        _arama.EditValueChanged += (_, _) => { _sayfa = 0; KayitlariGoster(); };
+        _blokFiltre.Items.Add("Tüm bloklar");
+        _blokFiltre.SelectedIndex = 0;
+        _blokFiltre.SelectedIndexChanged += (_, _) => { _sayfa = 0; KayitlariGoster(); };
+        _butonlar.Controls.Add(_blokFiltre);
+        _butonlar.Controls.Add(_arama);
+        _govde.RowCount = 4;
+        _govde.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
+        var alt = new FlowLayoutPanel { Dock = DockStyle.Fill };
+        _onceki.Click += (_, _) => { if (_sayfa > 0) _sayfa--; KayitlariGoster(); };
+        _sonraki.Click += (_, _) => { _sayfa++; KayitlariGoster(); };
+        alt.Controls.Add(_sayfaBilgisi); alt.Controls.Add(_onceki); alt.Controls.Add(_sonraki);
+        _govde.Controls.Add(alt, 0, 3);
+    }
+    private void KayitlariGoster()
+    {
+        if (IsDisposed) return;
+        if (_aramaSec == null) { _grid.DataSource = _tumKayitlar; return; }
+        IEnumerable<T> q = _tumKayitlar;
+        if (_blokSec != null && _blokFiltre.SelectedIndex > 0) q = q.Where(x => _blokSec(x) == _blokFiltre.Text);
+        string metin = _arama.Text.Trim();
+        if (metin.Length > 0) q = q.Where(x => _aramaSec(x).Contains(metin, StringComparison.CurrentCultureIgnoreCase));
+        var liste = q.ToList();
+        int sayfaAdet = Math.Max(1, (liste.Count + 49) / 50);
+        _sayfa = Math.Clamp(_sayfa, 0, sayfaAdet - 1);
+        _grid.DataSource = liste.Skip(_sayfa * 50).Take(50).ToList();
+        _sayfaBilgisi.Text = $"Sayfa {_sayfa+1}/{sayfaAdet} · {liste.Count} kayıt";
+        _onceki.Enabled = _sayfa > 0; _sonraki.Enabled = _sayfa + 1 < sayfaAdet;
     }
 
     protected void SutunEkle(
@@ -110,6 +159,11 @@ public class YonetimListesiFormu<T> : XtraForm where T : class
         _butonlar.Controls.Add(buton);
     }
 
+    internal override async void SayfaYenidenAcildi()
+    {
+        if (_govde.Enabled) await CalistirAsync(YenileAsync);
+    }
+
     private async Task CalistirAsync(Func<Task> islem)
     {
         _govde.Enabled = false;
@@ -139,7 +193,18 @@ public class YonetimListesiFormu<T> : XtraForm where T : class
         var kayitlar = await _listele();
 
         if (!IsDisposed)
-            _grid.DataSource = kayitlar;
+        {
+            _tumKayitlar = kayitlar;
+            if (_blokSec != null)
+            {
+                var once = _blokFiltre.Text;
+                _blokFiltre.Items.Clear();
+                _blokFiltre.Items.Add("Tüm bloklar");
+                _blokFiltre.Items.AddRange(kayitlar.Select(_blokSec).Distinct().OrderBy(x => x).Cast<object>().ToArray());
+                _blokFiltre.SelectedIndex = _blokFiltre.Items.Contains(once) ? _blokFiltre.Items.IndexOf(once) : 0;
+            }
+            KayitlariGoster();
+        }
     }
 
     protected bool OnayAl(string mesaj)
@@ -256,10 +321,10 @@ public class OdaYonetimFormu : YonetimListesiFormu<OdaKaydi>
 public class OgrenciYonetimFormu :
     YonetimListesiFormu<OgrenciKaydi>
 {
-    public OgrenciYonetimFormu(OturumBilgisi oturum)
-        : base(oturum, "Öğrenci yönetimi",
-            () => YonetimApiClient.ListeleAsync<OgrenciKaydi>(
-                oturum, "api/ogrenci"))
+    public OgrenciYonetimFormu(OturumBilgisi oturum, bool kayitYonetimi = false)
+        : base(oturum, kayitYonetimi ? "Öğrenci kayıt yönetimi" : "Öğrenciler",
+            async () => (await YonetimApiClient.ListeleAsync<OgrenciKaydi>(
+                oturum, "api/ogrenci")).Where(x => kayitYonetimi || x.AktifMi).OrderBy(x => x.Blok).ThenBy(x => x.OdaNumarasi).ThenBy(x => x.OgrenciNumarasi).ToList())
     {
         SutunEkle("OgrenciNumarasi", "Öğrenci no", 120);
         SutunEkle("Ad", "Ad", 125);
@@ -267,15 +332,19 @@ public class OgrenciYonetimFormu :
         SutunEkle("Telefon", "Telefon", 145);
         SutunEkle("Blok", "Blok", 70);
         SutunEkle("OdaNumarasi", "Oda", 80);
-        SutunEkle("AktifMi", "Aktif", 80);
-        SutunEkle("HesapEtkinMi", "Hesap etkin", 110);
-
-        ButonEkle("Yeni öğrenci", () => DuzenleAsync(null));
+        SutunEkle("YatakGorunum", "Yatak no", 105);
+        if (kayitYonetimi)
+        {
+            SutunEkle("AktifMi", "Aktif", 80);
+            SutunEkle("HesapEtkinMi", "Hesap etkin", 110);
+            ButonEkle("Yeni öğrenci", () => DuzenleAsync(null));
+        }
+        BlokFiltresiEkle(x => x.Blok, x => $"{x.OgrenciNumarasi} {x.Ad} {x.Soyad} {x.Blok}-{x.OdaNumarasi}");
 
         ButonEkle("Düzenle", () =>
             DuzenleAsync(SeciliKayit()));
 
-        ButonEkle("Pasifleştir", PasiflestirAsync);
+        if (kayitYonetimi) ButonEkle("Pasifleştir", PasiflestirAsync);
     }
 
     private async Task DuzenleAsync(OgrenciKaydi? mevcut)
@@ -290,7 +359,7 @@ public class OgrenciYonetimFormu :
 
         odalar = odalar.Where(x =>
             x.AktifMi &&
-            (x.BosYatakSayisi > 0 ||
+            ((x.BosYatakSayisi > 0 && x.YatagiBelirsizOgrenciSayisi == 0) ||
              x.Id == mevcut?.OdaId)).ToList();
 
         using var form = new YonetimKayitFormu(
@@ -328,12 +397,35 @@ public class OgrenciYonetimFormu :
             oda.SelectedIndex = -1;
 
         form.AlanEkle("Kalacağı oda", oda);
+        var yatak = new System.Windows.Forms.ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+        void YataklariGoster()
+        {
+            yatak.Items.Clear();
+            if (oda.SelectedItem is not OdaKaydi sec) return;
+            var dolu = sec.DoluYatakNumaralari ?? new List<int>();
+            foreach (int n in Enumerable.Range(1, sec.Kapasite))
+                if (!dolu.Contains(n) || (mevcut?.OdaId == sec.Id && mevcut.YatakNumarasi == n))
+                    yatak.Items.Add(n);
+            if (mevcut?.OdaId == sec.Id && mevcut.YatakNumarasi.HasValue)
+                yatak.SelectedItem = mevcut.YatakNumarasi.Value;
+            else yatak.SelectedIndex = -1;
+        }
+        oda.SelectedIndexChanged += (_, _) => YataklariGoster();
+        YataklariGoster();
+        form.AlanEkle("Yatak numarası", yatak);
+        if (mevcut != null && mevcut.YatakNumarasi == null)
+            form.AlanEkle("Eski kayıt", new Label { Text = "Gerçek yatak numarasını doğrulayarak seçin.", AutoSize = false }, 38);
+        if (odalar.Count == 0)
+            form.AlanEkle("Yerleşim", new Label { Text = "Uygun oda yok. Eski yatak atamalarını kontrol edin.", AutoSize = false }, 48);
 
         form.KaydetIslemi = async () =>
         {
             if (oda.SelectedItem is not OdaKaydi secilen)
                 throw new InvalidOperationException(
                     "Lütfen bir oda seçin.");
+
+            if (yatak.SelectedItem is not int yatakNo)
+                throw new InvalidOperationException("Lütfen bir yatak numarası seçin.");
 
             string ogrenciAd =
                 YonetimKayitFormu.ZorunluMetin(ad, "Ad");
@@ -360,7 +452,8 @@ public class OgrenciYonetimFormu :
                             YonetimKayitFormu.ZorunluMetin(
                                 telefon, "Telefon"),
 
-                        odaId = secilen.Id
+                        odaId = secilen.Id,
+                        yatakNumarasi = yatakNo
                     });
             }
             else
@@ -373,7 +466,8 @@ public class OgrenciYonetimFormu :
                     {
                         ad = ogrenciAd,
                         soyad = ogrenciSoyad,
-                        odaId = secilen.Id
+                        odaId = secilen.Id,
+                        yatakNumarasi = yatakNo
                     });
             }
         };

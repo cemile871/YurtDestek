@@ -4,7 +4,7 @@ using System.Windows.Forms;
 
 namespace YurtDestek.Desktop;
 
-public class HesapKurtarmaFormu : XtraForm
+public class HesapKurtarmaFormu : YurtFormu
 {
     private readonly bool _etkinlestirme;
 
@@ -25,7 +25,8 @@ public class HesapKurtarmaFormu : XtraForm
             : "Şifremi unuttum";
 
         Text = "YurtDestek | " + baslik;
-        ClientSize = new Size(500, 540);
+        ClientSize = new Size(540, 620);
+        MinimumSize = new Size(460, 460);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = Color.White;
 

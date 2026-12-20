@@ -5,7 +5,7 @@ using YurtDestek.Core.Enums;
 
 namespace YurtDestek.Desktop;
 
-public class ArizaIslemFormu : XtraForm
+public class ArizaIslemFormu : YurtFormu
 {
     private readonly OturumBilgisi _oturum;
     private readonly ArizaApiKaydi _ariza;
@@ -36,7 +36,7 @@ public class ArizaIslemFormu : XtraForm
         _ariza = ariza;
 
         Text = "YurtDestek | Arıza işlemleri";
-        ClientSize = new Size(650, 600);
+        ClientSize = new Size(720, 650);
         MinimumSize = new Size(580, 500);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = Color.White;
@@ -52,7 +52,7 @@ public class ArizaIslemFormu : XtraForm
             $"#{ariza.Id} - {ariza.Baslik}", 22), 55);
 
         SatirEkle(UstBaslik(
-            $"Mevcut durum: {ariza.Durum}", 11), 35);
+            $"Mevcut durum: {YurtTema.DurumMetni(ariza.Durum)}", 11), 35);
 
         if (ariza.Durum == ArizaDurumu.Bildirildi)
         {
@@ -110,7 +110,7 @@ public class ArizaIslemFormu : XtraForm
         var buton = new SimpleButton
         {
             Text = metin,
-            Size = new Size(150, 40)
+            Size = new Size(200, 40)
         };
 
         buton.Click += async (_, _) =>

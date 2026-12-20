@@ -5,9 +5,11 @@ using System.IO;
 
 namespace YurtDestek.Desktop;
 
-public class ArizaBildirimFormu : XtraForm
+public class ArizaBildirimFormu : YurtFormu
 {
     private readonly OturumBilgisi _oturum;
+    internal event Action<object?, bool>? SayfaTamamlandi;
+    private bool _kaydediliyor, _oneriBekliyor;
 
     private readonly TextEdit _baslik = new();
     private readonly MemoEdit _aciklama = new();
@@ -18,6 +20,10 @@ public class ArizaBildirimFormu : XtraForm
     private readonly Label _sonuc = new();
     private readonly List<string> _fotografYollari = new();
     private readonly SimpleButton _fotoSec = new();
+    private readonly FlowLayoutPanel _fotografAlan = new() { Dock = DockStyle.Fill, WrapContents = false, AutoScroll = true };
+    private readonly Label _fotoSayac = new();
+    private readonly System.Windows.Forms.ProgressBar _ilerleme = new() { Dock = DockStyle.Fill, Visible = false };
+    private const int FotografSiniri = 3;
 
     public ArizaBildirimFormu(OturumBilgisi oturum)
     {
@@ -25,42 +31,49 @@ public class ArizaBildirimFormu : XtraForm
 
         Text = "YurtDestek | Yeni arıza bildir";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(620, 650);
-        MinimumSize = new Size(580, 620);
+        ClientSize = new Size(760, 690);
+        MinimumSize = new Size(620, 545);
         BackColor = Color.White;
 
         var form = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 12,
-            Padding = new Padding(25),
-            AutoScroll = true
+            ColumnCount = 2,
+            RowCount = 13,
+            Padding = new Padding(22),
+            Tag = YurtTema.Kart
         };
 
-        int[] satirlar =
+        form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+
+        void TamSatir(Control kontrol, int satir)
         {
-            50, 26, 42, 26, 115, 26,
-            38, 26, 38, 48, 75, 55
-        };
+            form.Controls.Add(kontrol, 0, satir);
+            form.SetColumnSpan(kontrol, 2);
+        }
+
+        int[] satirlar = { 50, 30, 44, 30, 115, 30, 45, 50, 70, 34, 156, 28, 56 };
 
         foreach (int yukseklik in satirlar)
             form.RowStyles.Add(
                 new RowStyle(SizeType.Absolute, yukseklik));
 
-        form.Controls.Add(Etiket("Yeni arıza bildir", 23), 0, 0);
-        form.Controls.Add(Etiket("Arıza başlığı"), 0, 1);
+        TamSatir(Etiket("Yeni arıza bildir", 23), 0);
+        TamSatir(Etiket("Arıza başlığı"), 1);
 
         _baslik.Dock = DockStyle.Fill;
         _baslik.Properties.AutoHeight = false;
         _baslik.Properties.MaxLength = 200;
-        form.Controls.Add(_baslik, 0, 2);
+        _baslik.Properties.NullValuePrompt = "Örn. Kalorifer çalışmıyor";
+        TamSatir(_baslik, 2);
 
-        form.Controls.Add(Etiket("Açıklama"), 0, 3);
+        TamSatir(Etiket("Açıklama"), 3);
 
         _aciklama.Dock = DockStyle.Fill;
         _aciklama.Properties.MaxLength = 4000;
-        form.Controls.Add(_aciklama, 0, 4);
+        _aciklama.Properties.NullValuePrompt = "Yaşadığınız sorunu kısaca açıklayın.";
+        TamSatir(_aciklama, 4);
 
         form.Controls.Add(Etiket("Kategori"), 0, 5);
 
@@ -68,7 +81,7 @@ public class ArizaBildirimFormu : XtraForm
         _kategori.DropDownStyle = ComboBoxStyle.DropDownList;
         form.Controls.Add(_kategori, 0, 6);
 
-        form.Controls.Add(Etiket("Öncelik"), 0, 7);
+        form.Controls.Add(Etiket("Öncelik"), 1, 5);
 
         _oncelik.Dock = DockStyle.Fill;
         _oncelik.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -77,7 +90,7 @@ public class ArizaBildirimFormu : XtraForm
             new object[] { "Düşük", "Normal", "Yüksek", "Acil" });
 
         _oncelik.SelectedIndex = 1;
-        form.Controls.Add(_oncelik, 0, 8);
+        form.Controls.Add(_oncelik, 1, 6);
 
         _oneri.Text = "Yapay zekâ önerisi al";
         _oneri.Dock = DockStyle.Fill;
@@ -96,34 +109,35 @@ public class ArizaBildirimFormu : XtraForm
         _oneri.Size = new Size(190, 38);
 
         _fotoSec.Text = "Fotoğraf ekle";
-        _fotoSec.Size = new Size(160, 38);
+        _fotoSec.Size = new Size(165, 38);
 
         _fotoSec.Click += (_, _) => FotografSec();
 
         var fotoTemizle = new SimpleButton
         {
-            Text = "Temizle",
-            Size = new Size(80, 38)
+            Text = "Fotoğrafları temizle",
+            Size = new Size(165, 38)
         };
 
         fotoTemizle.Click += (_, _) =>
         {
+            if (_kaydediliyor) return;
             _fotografYollari.Clear();
-            _fotoSec.Text = "Fotoğraf ekle";
+            FotograflariGoster();
         };
 
         islemler.Controls.Add(_oneri);
         islemler.Controls.Add(_fotoSec);
         islemler.Controls.Add(fotoTemizle);
 
-        form.Controls.Add(islemler, 0, 9);
+        TamSatir(islemler, 7);
 
         _sonuc.Text = "Kategori ve öncelik önerisi burada gösterilecek.";
         _sonuc.Dock = DockStyle.Fill;
-        _sonuc.ForeColor = Color.FromArgb(20, 125, 133);
+        _sonuc.Tag = YurtTema.Soluk;
         _sonuc.Padding = new Padding(5);
         _sonuc.Font = new Font("Segoe UI", 10);
-        form.Controls.Add(_sonuc, 0, 10);
+        TamSatir(_sonuc, 8);
 
         var butonlar = new FlowLayoutPanel
         {
@@ -132,6 +146,7 @@ public class ArizaBildirimFormu : XtraForm
         };
 
         _kaydet.Text = "Arızayı bildir";
+        _kaydet.Tag = YurtTema.AnaButon;
         _kaydet.Size = new Size(160, 40);
         _kaydet.Enabled = false;
 
@@ -141,15 +156,44 @@ public class ArizaBildirimFormu : XtraForm
         var vazgec = new SimpleButton
         {
             Text = "Vazgeç",
-            Size = new Size(100, 40),
-            DialogResult = DialogResult.Cancel
+            Size = new Size(100, 40)
         };
 
+        vazgec.Click += (_, _) =>
+        {
+            if (_kaydediliyor || _oneriBekliyor) return;
+            if (TopLevel) DialogResult = DialogResult.Cancel;
+            else
+            {
+                Temizle();
+                SayfaTamamlandi?.Invoke(this, false);
+            }
+        };
         butonlar.Controls.Add(_kaydet);
         butonlar.Controls.Add(vazgec);
 
-        form.Controls.Add(butonlar, 0, 11);
-        Controls.Add(form);
+        _fotoSayac.Font = new Font("Segoe UI", 11, FontStyle.Bold);
+        _fotoSayac.Dock = DockStyle.Fill;
+        TamSatir(_fotoSayac, 9);
+        TamSatir(_fotografAlan, 10);
+        TamSatir(_ilerleme, 11);
+        TamSatir(butonlar, 12);
+        var dis = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(18) };
+        form.Dock = DockStyle.None;
+        form.Height = satirlar.Sum() + 54;
+        dis.Controls.Add(form);
+        void Yerlesim()
+        {
+            int genislik = Math.Max(550, Math.Min(1080, dis.ClientSize.Width - 38));
+            form.Width = genislik;
+            form.Location = new Point(Math.Max(12, (dis.ClientSize.Width-genislik)/2), 18);
+            dis.AutoScrollMinSize = new Size(genislik + 32, form.Height + 36);
+        }
+        dis.SizeChanged += (_, _) => Yerlesim();
+        Controls.Add(dis);
+        Yerlesim();
+        FotograflariGoster();
+
 
         Shown += async (_, _) => await KategorileriYukleAsync();
     }
@@ -210,6 +254,7 @@ public class ArizaBildirimFormu : XtraForm
         _oneri.Enabled = false;
         _kaydet.Enabled = false;
         _sonuc.Text = "Öneriler hazırlanıyor...";
+        _oneriBekliyor = true;
 
         try
         {
@@ -255,6 +300,7 @@ public class ArizaBildirimFormu : XtraForm
         {
             _oneri.Enabled = true;
             _kaydet.Enabled = true;
+            _oneriBekliyor = false;
         }
     }
     private async Task<bool> BenzerArizaKontrolAsync(
@@ -298,6 +344,7 @@ public class ArizaBildirimFormu : XtraForm
     }
     private async Task KaydetAsync()
     {
+        if (_kaydediliyor) return;
         if (!MetinGecerliMi())
             return;
 
@@ -310,6 +357,10 @@ public class ArizaBildirimFormu : XtraForm
         _kaydet.Enabled = false;
         _oneri.Enabled = false;
         _fotoSec.Enabled = false;
+        _kaydediliyor = true;
+        _fotografAlan.Enabled = false;
+        _ilerleme.Value = 0;
+        _ilerleme.Visible = _fotografYollari.Count > 0;
 
         var secilenFotograflar = _fotografYollari.ToArray();
 
@@ -339,6 +390,7 @@ public class ArizaBildirimFormu : XtraForm
 
             if (sonuc.ArizaId.HasValue)
             {
+                int denenen = 0;
                 foreach (string dosya in secilenFotograflar)
                 {
                     try
@@ -356,6 +408,7 @@ public class ArizaBildirimFormu : XtraForm
                     {
                         // Arıza kaydı korunur.
                     }
+                    _ilerleme.Value = ++denenen * 100 / secilenFotograflar.Length;
                 }
             }
 
@@ -371,7 +424,12 @@ public class ArizaBildirimFormu : XtraForm
 
             XtraMessageBox.Show(mesaj);
 
-            DialogResult = DialogResult.OK;
+            if (TopLevel) DialogResult = DialogResult.OK;
+            else
+            {
+                Temizle();
+                SayfaTamamlandi?.Invoke(this, true);
+            }
         }
         catch
         {
@@ -383,47 +441,108 @@ public class ArizaBildirimFormu : XtraForm
             _kaydet.Enabled = true;
             _oneri.Enabled = true;
             _fotoSec.Enabled = true;
+            _kaydediliyor = false;
+            _fotografAlan.Enabled = true;
+            _ilerleme.Visible = false;
+            _fotoSec.Enabled = _fotografYollari.Count < FotografSiniri;
         }
+    }
+
+    private void Temizle()
+    {
+        _baslik.Text = _aciklama.Text = "";
+        _kategori.SelectedIndex = -1;
+        _oncelik.SelectedIndex = 1;
+        _fotografYollari.Clear();
+        FotograflariGoster();
+        _sonuc.Text = "Kategori ve öncelik önerisi burada gösterilecek.";
+    }
+
+    private void FotoKontrolleriniTemizle()
+    {
+        foreach (Control kart in _fotografAlan.Controls.Cast<Control>().ToArray())
+        {
+            foreach (var pb in kart.Controls.OfType<PictureBox>())
+            {
+                pb.Image?.Dispose(); pb.Image = null;
+            }
+            _fotografAlan.Controls.Remove(kart);
+            kart.Dispose();
+        }
+    }
+
+    private static Bitmap Onizleme(string dosya, int enBuyuk)
+    {
+        using var akis = File.OpenRead(dosya);
+        using var image = Image.FromStream(akis, true, true);
+        if (image.Width > 10000 || image.Height > 10000 || (long)image.Width * image.Height > 30000000)
+            throw new InvalidOperationException("Fotoğrafın çözünürlüğü çok yüksek.");
+        double oran = Math.Min(1, (double)enBuyuk / Math.Max(image.Width, image.Height));
+        return new Bitmap(image, Math.Max(1, (int)(image.Width * oran)), Math.Max(1, (int)(image.Height * oran)));
+    }
+
+    private void FotograflariGoster()
+    {
+        FotoKontrolleriniTemizle();
+        _fotoSayac.Text = $"Arıza fotoğrafları (isteğe bağlı)  ·  {_fotografYollari.Count}/{FotografSiniri}";
+        foreach (string yol in _fotografYollari.ToArray())
+        {
+            var kart = new Panel { Width = 205, Height = 142, Tag = YurtTema.Kart, Padding = new Padding(4) };
+            var resim = new PictureBox { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, Cursor = Cursors.Hand };
+            try { resim.Image = Onizleme(yol, 420); } catch { }
+            resim.Disposed += (_, _) => resim.Image?.Dispose();
+            resim.Click += (_, _) =>
+            {
+                try
+                {
+                    using var f = new YurtFormu { Text = Path.GetFileName(yol), ClientSize = new Size(860, 620), StartPosition = FormStartPosition.CenterParent };
+                    using var buyuk = Onizleme(yol, 1400);
+                    var pb = new PictureBox { Dock = DockStyle.Fill, Image = buyuk, SizeMode = PictureBoxSizeMode.Zoom };
+                    f.Controls.Add(pb); f.ShowDialog(this); pb.Image = null;
+                }
+                catch { XtraMessageBox.Show("Fotoğraf açılamadı."); }
+            };
+            var sil = new SimpleButton { Dock = DockStyle.Bottom, Height = 32, Text = "Fotoğrafı kaldır" };
+            sil.Click += (_, _) => { if (_kaydediliyor) return; _fotografYollari.Remove(yol); FotograflariGoster(); };
+            kart.Controls.Add(resim); kart.Controls.Add(sil);
+            _fotografAlan.Controls.Add(kart);
+        }
+        if (_fotografYollari.Count < FotografSiniri)
+        {
+            var ekle = new SimpleButton { Text = "+ Fotoğraf ekle", Width = 205, Height = 136 };
+            ekle.Click += (_, _) => FotografSec();
+            _fotografAlan.Controls.Add(ekle);
+        }
+        _fotoSec.Enabled = !_kaydediliyor && _fotografYollari.Count < FotografSiniri;
+        if (IsHandleCreated && !IsDisposed) YurtTema.Uygula(this);
     }
 
     private void FotografSec()
     {
+        if (_kaydediliyor || _fotografYollari.Count >= FotografSiniri) return;
         using var pencere = new System.Windows.Forms.OpenFileDialog
         {
-            Title = "Arıza fotoğraflarını seçin",
-            Filter = "Görseller|*.jpg;*.jpeg;*.png",
-            Multiselect = true,
-            CheckFileExists = true
+            Title = "Arıza fotoğraflarını seçin (Ctrl ile birden fazla seçebilirsiniz)",
+            Filter = "Görseller|*.jpg;*.jpeg;*.png", Multiselect = true, CheckFileExists = true
         };
-
-        if (pencere.ShowDialog(this) != DialogResult.OK)
-            return;
-
-        if (pencere.FileNames.Length > 5)
+        if (pencere.ShowDialog(this) != DialogResult.OK) return;
+        var yeni = pencere.FileNames.Where(x => !_fotografYollari.Contains(x, StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (yeni.Count + _fotografYollari.Count > FotografSiniri)
         {
-            XtraMessageBox.Show(
-                "En fazla 5 fotoğraf seçebilirsiniz.");
-
+            XtraMessageBox.Show($"En fazla {FotografSiniri} fotoğraf ekleyebilirsiniz. Kalan: {FotografSiniri - _fotografYollari.Count}.");
             return;
         }
-
-        foreach (string dosya in pencere.FileNames)
+        foreach (var dosya in yeni)
         {
-            var bilgi = new FileInfo(dosya);
-
-            if (bilgi.Length > 5 * 1024 * 1024)
+            try
             {
-                XtraMessageBox.Show(
-                    "Her fotoğraf en fazla 5 MB olabilir.");
-
-                return;
+                if (new FileInfo(dosya).Length > 5 * 1024 * 1024)
+                    throw new InvalidOperationException("Her fotoğraf en fazla 5 MB olabilir.");
+                using var test = Onizleme(dosya, 200);
             }
+            catch { XtraMessageBox.Show($"{Path.GetFileName(dosya)} geçersiz, çok büyük veya okunamıyor."); return; }
         }
-
-        _fotografYollari.Clear();
-        _fotografYollari.AddRange(pencere.FileNames);
-
-        _fotoSec.Text =
-            $"{_fotografYollari.Count} fotoğraf seçildi";
+        _fotografYollari.AddRange(yeni);
+        FotograflariGoster();
     }
 }

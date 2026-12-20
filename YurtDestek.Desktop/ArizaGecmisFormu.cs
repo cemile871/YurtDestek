@@ -1,4 +1,4 @@
-using DevExpress.XtraEditors;
+﻿using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
 using System;
@@ -14,7 +14,7 @@ public record ArizaGecmisKaydi(
     int Id, ArizaDurumu? EskiDurum, ArizaDurumu YeniDurum,
     string Aciklama, DateTime Tarih);
 
-public class ArizaGecmisFormu : XtraForm
+public class ArizaGecmisFormu : YurtFormu
 {
     private readonly OturumBilgisi _oturum;
     private readonly int _arizaId;
@@ -94,6 +94,7 @@ public class ArizaGecmisFormu : XtraForm
             panel.Controls.Add(buton);
             detay.Controls.Add(panel);
             panel.SendToBack();
+            YurtTema.Uygula(detay);
         };
     }
 

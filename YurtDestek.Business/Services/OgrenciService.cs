@@ -30,7 +30,8 @@ public class OgrenciService
                 x.Oda.OdaNumarasi,
                 x.Oda.Blok,
                 x.AktifMi,
-                x.Kullanici.HesapEtkinMi))
+                x.Kullanici.HesapEtkinMi,
+                x.YatakNumarasi))
             .ToListAsync();
     }
 
@@ -80,13 +81,30 @@ public class OgrenciService
             return new(false, "Oda kapasitesi dolu.");
         }
 
+        var yatak = model.YatakNumarasi
+            ?? (ogrenci.OdaId == oda.Id ? ogrenci.YatakNumarasi : null);
+        var yatakHatasi = await YatakAtamaService.KontrolAsync(_context, oda, yatak, ogrenci);
+        if (yatakHatasi != null) return new(false, yatakHatasi);
+
+        ogrenci.YatakNumarasi = yatak;
         ogrenci.Ad = model.Ad.Trim();
         ogrenci.Soyad = model.Soyad.Trim();
         ogrenci.OdaId = model.OdaId;
         ogrenci.GuncellemeTarihi = DateTime.UtcNow;
 
-        await _context.SaveChangesAsync();
-        await transaction.CommitAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+        catch (DbUpdateException)
+        {
+            return new(false, "Yatak veya öğrenci kaydı değişmiş olabilir. Listeyi yenileyin.");
+        }
+        catch (System.Data.Common.DbException)
+        {
+            return new(false, "Yatak veya öğrenci kaydı değişmiş olabilir. Listeyi yenileyin.");
+        }
 
         return new(true,
             "Ogrenci bilgileri guncellendi.");

@@ -76,6 +76,14 @@ public class YurtDestekDbContext : DbContext
             entity.HasIndex(x => x.OgrenciNumarasi)
                 .IsUnique();
 
+            entity.HasIndex(x => x.OdaId);
+            entity.HasIndex(x => new { x.OdaId, x.YatakNumarasi })
+                .IsUnique()
+                .HasFilter("\"AktifMi\" = TRUE AND \"YatakNumarasi\" IS NOT NULL");
+            entity.ToTable(t => t.HasCheckConstraint(
+                "CK_Ogrenci_YatakNumarasi",
+                "\"YatakNumarasi\" IS NULL OR \"YatakNumarasi\" > 0"));
+
             entity.Property(x => x.OgrenciNumarasi)
                 .IsRequired()
                 .HasMaxLength(30);
