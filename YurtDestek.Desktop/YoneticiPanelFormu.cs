@@ -1,4 +1,4 @@
-﻿using DevExpress.XtraEditors;
+using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
 using System.Drawing;
@@ -48,6 +48,7 @@ public class YoneticiPanelFormu : XtraForm
             Dock = DockStyle.Fill,
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
+            AutoScroll = true,
             BackColor = Color.FromArgb(20, 46, 70),
             Padding = new Padding(12)
         };
@@ -81,6 +82,13 @@ public class YoneticiPanelFormu : XtraForm
         menu.Controls.Add(MenuButonu("Teknik personel", () =>
         {
             using var pencere = new PersonelYonetimFormu(_oturum);
+            pencere.ShowDialog(this);
+            return Task.CompletedTask;
+        }));
+
+        menu.Controls.Add(MenuButonu("Raporlar ve istatistik", () =>
+        {
+            using var pencere = new RaporFormu(_oturum);
             pencere.ShowDialog(this);
             return Task.CompletedTask;
         }));

@@ -1,4 +1,4 @@
-﻿using DevExpress.XtraEditors;
+using DevExpress.XtraEditors;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
@@ -24,6 +24,7 @@ public class ArizaDetayFormu : XtraForm
 
     public ArizaDetayFormu(OturumBilgisi oturum, int arizaId)
     {
+        ArizaGecmisFormu.DetayaBagla(this, oturum, arizaId);
         _oturum = oturum;
         _arizaId = arizaId;
 

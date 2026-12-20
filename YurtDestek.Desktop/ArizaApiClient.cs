@@ -1,4 +1,4 @@
-﻿using System.Net.Http;
+using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -22,6 +22,7 @@ public record ArizaApiKaydi(
     public string Blok { get; init; } = "";
     public string? PersonelAdSoyad { get; init; }
     public string? CozumAciklamasi { get; init; }
+    public DateTime? CozulmeTarihi { get; init; }
 }
 public static class ArizaApiClient
 {

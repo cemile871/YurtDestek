@@ -1,4 +1,4 @@
-﻿using System.Net.Http;
+using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
@@ -81,8 +81,11 @@ public static class YonetimApiClient
 
         cevap.EnsureSuccessStatusCode();
 
+        var ayarlar = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        ayarlar.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+
         return await cevap.Content
-            .ReadFromJsonAsync<List<T>>()
+            .ReadFromJsonAsync<List<T>>(ayarlar)
             ?? new List<T>();
     }
 
