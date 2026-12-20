@@ -22,7 +22,7 @@ public class YoneticiArizaIslemFormu : XtraForm
         _ariza = ariza;
 
         Text = "YurtDestek | Arıza yönetimi";
-        ClientSize = new Size(700, 580);
+        ClientSize = new Size(700, 750);
         StartPosition = FormStartPosition.CenterParent;
 
         _govde.Dock = DockStyle.Fill;
@@ -36,6 +36,9 @@ public class YoneticiArizaIslemFormu : XtraForm
         EtiketEkle($"Oda: {ariza.Blok}-{ariza.OdaNumarasi}", 12, 35);
         EtiketEkle($"Öğrenci: {ariza.OgrenciAdSoyad}", 12, 35);
         EtiketEkle($"Durum: {ariza.Durum}", 12, 35);
+        EtiketEkle(
+    $"Atanan personel: {ariza.PersonelAdSoyad ?? "Henüz atanmadı"}",
+    12, 35);
 
         var benzer = new SimpleButton
         {
@@ -54,7 +57,9 @@ public class YoneticiArizaIslemFormu : XtraForm
 
         SatirEkle(benzer, 48);
 
-        if (ariza.Durum == ArizaDurumu.Inceleniyor)
+        if (ariza.Durum is
+    ArizaDurumu.Inceleniyor or
+    ArizaDurumu.PersonelAtandi)
         {
             EtiketEkle("Önerilen teknik personeller", 12, 35);
 
@@ -65,7 +70,9 @@ public class YoneticiArizaIslemFormu : XtraForm
 
             var ata = new SimpleButton
             {
-                Text = "Personeli ata"
+                Text = ariza.Durum == ArizaDurumu.PersonelAtandi
+    ? "Personeli değiştir"
+    : "Personeli ata"
             };
 
             ata.Click += async (_, _) =>
@@ -88,7 +95,7 @@ public class YoneticiArizaIslemFormu : XtraForm
 
         if (sonrakiDurum.HasValue)
         {
-            EtiketEkle("İşlem açıklaması", 12, 35);
+            EtiketEkle("İşlem açıklaması (isteğe bağlı)", 12, 35);
 
             _aciklama.Properties.MaxLength = 2000;
 
@@ -169,11 +176,19 @@ public class YoneticiArizaIslemFormu : XtraForm
         _personeller.DisplayMember = "Gorunum";
         _personeller.ValueMember = "Id";
 
-        _personeller.DataSource =
+        var personeller =
             await YoneticiArizaApiClient.PersonelOnerileriAsync(
                 _oturum, _ariza.Id);
-    }
 
+        _personeller.DataSource = personeller;
+        _personeller.SelectedIndex = -1;
+
+        if (personeller.Count == 0)
+        {
+            XtraMessageBox.Show(
+                "Şu anda uygun ve müsait teknik personel bulunmuyor.");
+        }
+    }
     private async Task PersonelAtaAsync()
     {
         if (_personeller.SelectedItem is not PersonelOneriKaydi secilen)
@@ -205,7 +220,8 @@ public class YoneticiArizaIslemFormu : XtraForm
 
                 ArizaDurumu.Islemde =>
                     "Arıza için işleme başlandı.",
-
+                ArizaDurumu.Cozuldu =>
+                     "Arıza giderildi.",
                 _ => "Arıza durumu güncellendi."
             };
         }
