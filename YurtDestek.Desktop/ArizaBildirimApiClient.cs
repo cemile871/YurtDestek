@@ -1,4 +1,4 @@
-﻿using System.Net.Http;
+using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
@@ -27,7 +27,7 @@ public static class ArizaBildirimApiClient
         OturumBilgisi oturum,
         HttpMethod metod,
         string adres,
-        object? veri = null) where T : class
+        object? veri = null, CancellationToken ct = default) where T : class
     {
         using var istek = new HttpRequestMessage(metod, adres);
 
@@ -37,11 +37,11 @@ public static class ArizaBildirimApiClient
         if (veri != null)
             istek.Content = JsonContent.Create(veri);
 
-        using var cevap = await ApiClient.Http.SendAsync(istek);
+        using var cevap = await ApiClient.Http.SendAsync(istek, ct);
 
         cevap.EnsureSuccessStatusCode();
 
-        return await cevap.Content.ReadFromJsonAsync<T>()
+        return await cevap.Content.ReadFromJsonAsync<T>(cancellationToken: ct)
             ?? throw new InvalidOperationException(
                 "Sunucudan geçerli cevap alınamadı.");
     }
@@ -54,21 +54,21 @@ public static class ArizaBildirimApiClient
     }
 
     public static Task<KategoriTahmini> KategoriTahminAsync(
-        OturumBilgisi oturum, string baslik, string aciklama)
+        OturumBilgisi oturum, string baslik, string aciklama, CancellationToken ct = default)
     {
         return IstekAsync<KategoriTahmini>(
             oturum, HttpMethod.Post,
             "api/yapay-zeka/kategori-tahmin",
-            new { baslik, aciklama });
+            new { baslik, aciklama }, ct);
     }
 
     public static Task<OncelikTahmini> OncelikTahminAsync(
-        OturumBilgisi oturum, string baslik, string aciklama)
+        OturumBilgisi oturum, string baslik, string aciklama, CancellationToken ct = default)
     {
         return IstekAsync<OncelikTahmini>(
             oturum, HttpMethod.Post,
             "api/yapay-zeka/oncelik-tahmin",
-            new { baslik, aciklama });
+            new { baslik, aciklama }, ct);
     }
 
     public static Task<ArizaKayitCevabi> KaydetAsync(

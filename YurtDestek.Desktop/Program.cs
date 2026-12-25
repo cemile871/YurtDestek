@@ -20,7 +20,7 @@ internal static class Program
 
             var oturum = giris.Oturum;
 
-            using Form panel = oturum.Rol == "Yonetici"
+            using Form panel = oturum.Rol=="Personel" ? new TeknikPanel(oturum) : oturum.Rol == "Yonetici"
                 ? new YoneticiPanelFormu(oturum)
                 : new OgrenciPanelFormu(oturum);
 

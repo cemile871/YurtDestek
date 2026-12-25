@@ -41,7 +41,7 @@ internal sealed class YurtGrafik : Control
         int label = Math.Min(200, Math.Max(85, Width/3));
         int alan = Math.Max(1, Width - label - 64);
         int max = Math.Max(1, _veri.Max(x => x.Toplam));
-        int satir = Math.Max(_cift ? 35 : 28, (Height-74)/_veri.Length);
+        int satir = Math.Min(48,Math.Max(_cift ? 35 : 28, (Height-74)/_veri.Length));
         using var mavi = new SolidBrush(YurtTema.Mavi);
         using var yesil = new SolidBrush(YurtTema.Yesil);
         for (int i=0; i<_veri.Length; i++)
@@ -50,8 +50,8 @@ internal sealed class YurtGrafik : Control
             var x = _veri[i];
             TextRenderer.DrawText(e.Graphics, x.Ad, _yazi, new Rectangle(12,y,label-18,satir), YurtTema.Metin, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             int w = (int)(alan*(double)x.Toplam/max);
-            e.Graphics.FillRectangle(mavi, label,y+3,w,_cift?12:19);
-            TextRenderer.DrawText(e.Graphics, x.Toplam.ToString(),_yazi,new Rectangle(label+w+3,y,58,22),YurtTema.Metin,TextFormatFlags.Left);
+            e.Graphics.FillRectangle(mavi, label,_cift?y+3:y+(satir-16)/2,w,_cift?12:16);
+            TextRenderer.DrawText(e.Graphics, x.Toplam.ToString(),_yazi,new Rectangle(label+w+3,_cift?y:y+(satir-24)/2,58,24),YurtTema.Metin,TextFormatFlags.Left);
             if (_cift)
             {
                 int z=(int)(alan*(double)x.Cozulmus/max);

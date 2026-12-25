@@ -84,10 +84,16 @@ public class ArizaService
 
     public async Task<ArizaSayfaModel> SayfalaAsync(int kullaniciId, bool yoneticiMi,
         int sayfa, int durum, int oncelik, int siralama, string? kategori,
-        string? blok, string? personel, string? arama, CancellationToken ct)
+        string? blok, string? personel, string? arama, CancellationToken ct, int sayfaBoyutu = 50, int? odaId = null, int? ogrenciId = null)
     {
-        const int boyut = 50;
+        int boyut = RaporKurallari.SayfaBoyutu(sayfaBoyutu);
         var tum = ErisilebilirArizalar(kullaniciId, yoneticiMi).AsNoTracking();
+        if (odaId.HasValue || ogrenciId.HasValue)
+        {
+            if (!yoneticiMi) throw new UnauthorizedAccessException();
+            if (odaId.HasValue) tum = tum.Where(x => x.OdaId == odaId.Value);
+            if (ogrenciId.HasValue) tum = tum.Where(x => x.OgrenciId == ogrenciId.Value);
+        }
         var acik = tum.Where(x => x.Durum == ArizaDurumu.Bildirildi ||
             x.Durum == ArizaDurumu.Inceleniyor || x.Durum == ArizaDurumu.PersonelAtandi ||
             x.Durum == ArizaDurumu.Islemde || x.Durum == ArizaDurumu.TekrarAcildi);
@@ -95,11 +101,17 @@ public class ArizaService
         var acil = acik.Where(x => x.Oncelik == Oncelik.Acil);
         var esik = DateTime.UtcNow.AddHours(-48);
         var gecikmis = acik.Where(x => x.OlusturmaTarihi < esik);
+        var bugun = RaporKurallari.TurkiyeGunBaslangici(DateTime.UtcNow);
+        var yarin = bugun.AddDays(1);
         var q = durum switch
         {
             1 => acik, 2 => tum.Where(x => x.Durum == ArizaDurumu.Islemde),
             3 => cozulmus, 4 => acil, 5 => gecikmis,
-            6 => tum.Where(x => x.Durum == ArizaDurumu.IptalEdildi), _ => tum
+            6 => tum.Where(x => x.Durum == ArizaDurumu.IptalEdildi),
+            7 => acik.Where(x => x.PersonelId == null),
+            8 => tum.Where(x => x.OlusturmaTarihi >= bugun && x.OlusturmaTarihi < yarin),
+            9 => tum.Where(x => x.CozulmeTarihi >= bugun && x.CozulmeTarihi < yarin),
+            10 => tum.Where(x => x.Durum == ArizaDurumu.TekrarAcildi), _ => tum
         };
         if (oncelik >= 1 && oncelik <= 4)
         {
@@ -121,7 +133,7 @@ public class ArizaService
                 (x.Oda.Blok + "-" + x.Oda.OdaNumarasi).ToLower().Contains(metin))));
         }
         int filtreli = await q.CountAsync(ct);
-        sayfa = Math.Clamp(sayfa, 0, Math.Max(0, (filtreli-1)/boyut));
+        sayfa = RaporKurallari.Sayfa(sayfa, filtreli, boyut);
         var sirali = siralama switch {
             1 => q.OrderByDescending(x => x.Id),
             2 => q.OrderByDescending(x => x.OlusturmaTarihi).ThenByDescending(x => x.Id),
@@ -133,6 +145,47 @@ public class ArizaService
             await tum.Select(x => x.Kategori.Ad).Distinct().OrderBy(x => x).ToListAsync(ct),
             yoneticiMi ? await tum.Select(x => x.Oda.Blok).Distinct().OrderBy(x => x).ToListAsync(ct) : new List<string>(),
             yoneticiMi ? await tum.Select(x => x.Personel == null ? "Atanmadı" : x.Personel.Ad + " " + x.Personel.Soyad).Distinct().OrderBy(x => x).ToListAsync(ct) : new List<string>());
+    }
+
+    public async Task<OperasyonOzet> OperasyonAsync(CancellationToken ct)
+    {
+        var tum = _context.Arizalar.AsNoTracking();
+        var acik = tum.Where(x => x.Durum != ArizaDurumu.Cozuldu &&
+            x.Durum != ArizaDurumu.Kapatildi && x.Durum != ArizaDurumu.IptalEdildi);
+        var now = DateTime.UtcNow;
+        var bugun = RaporKurallari.TurkiyeGunBaslangici(now);
+        var yarin = bugun.AddDays(1);
+        var ilk = bugun.AddDays(-29);
+        var gecikmis = acik.Where(x => x.OlusturmaTarihi < now.AddHours(-48));
+        var acil = acik.Where(x => x.Oncelik == Oncelik.Acil);
+        // Only grouped counts cross the database boundary; never download all fault rows.
+        var yeni = await tum.Where(x => x.OlusturmaTarihi >= ilk && x.OlusturmaTarihi < yarin)
+            .GroupBy(x => x.OlusturmaTarihi.AddHours(3).Date)
+            .Select(g => new { Gun = g.Key, Sayi = g.Count() }).ToListAsync(ct);
+        var cozulmus = await tum.Where(x => x.CozulmeTarihi.HasValue &&
+            x.CozulmeTarihi.Value >= ilk && x.CozulmeTarihi.Value < yarin)
+            .GroupBy(x => x.CozulmeTarihi!.Value.AddHours(3).Date)
+            .Select(g => new { Gun = g.Key, Sayi = g.Count() }).ToListAsync(ct);
+        var gunler = Enumerable.Range(0,30).Select(i => {
+            var gun = ilk.AddDays(i).AddHours(3).Date;
+            return new GunOzet(gun.ToString("dd.MM"),
+                yeni.FirstOrDefault(x => x.Gun == gun)?.Sayi ?? 0,
+                cozulmus.FirstOrDefault(x => x.Gun == gun)?.Sayi ?? 0);
+        }).ToList();
+        var blok = await acik.GroupBy(x => x.Oda.Blok).Select(g => new { Ad = g.Key, Sayi = g.Count() })
+            .OrderByDescending(x => x.Sayi).Take(8).ToListAsync(ct);
+        var kategori = await acik.GroupBy(x => x.Kategori.Ad).Select(g => new { Ad = g.Key, Sayi = g.Count() })
+            .OrderByDescending(x => x.Sayi).Take(8).ToListAsync(ct);
+        var personel = await acik.GroupBy(x => x.Personel == null ? "Atanmadı" : x.Personel.Ad + " " + x.Personel.Soyad)
+            .Select(g => new { Ad = g.Key, Sayi = g.Count() }).OrderByDescending(x => x.Sayi).Take(8).ToListAsync(ct);
+        var kritik = await ListeModelineDonustur(acik.Where(x => x.Oncelik == Oncelik.Acil || x.OlusturmaTarihi < now.AddHours(-48))
+            .OrderByDescending(x => x.Oncelik).ThenBy(x => x.OlusturmaTarihi).Take(6)).ToListAsync(ct);
+        var son = await ListeModelineDonustur(tum.OrderByDescending(x => x.OlusturmaTarihi).ThenByDescending(x => x.Id).Take(6)).ToListAsync(ct);
+        var tekrar = await ListeModelineDonustur(tum.Where(x => x.Durum == ArizaDurumu.TekrarAcildi)
+            .OrderByDescending(x => x.GuncellemeTarihi).Take(6)).ToListAsync(ct);
+        return new OperasyonOzet(await acik.CountAsync(ct), gunler[^1].Yeni, await acil.CountAsync(ct),
+            await acik.CountAsync(x => x.PersonelId == null,ct), await acik.CountAsync(x => x.Durum == ArizaDurumu.Islemde,ct),
+            await gecikmis.CountAsync(ct), gunler[^1].Cozulen, gunler,blok.Select(x => new OzetGrup(x.Ad,x.Sayi)).ToList(),kategori.Select(x => new OzetGrup(x.Ad,x.Sayi)).ToList(),personel.Select(x => new OzetGrup(x.Ad,x.Sayi)).ToList(),kritik,son,tekrar);
     }
 
     public async Task<ArizaListeModel?> DetayAsync(

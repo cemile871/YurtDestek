@@ -362,6 +362,12 @@ public class HesapService
             adSoyad = yonetici?.AdSoyad;
         }
 
+        else if(kullanici.Rol==KullaniciRolu.Personel && kullanici.KullaniciAdi.StartsWith("teknik.",StringComparison.Ordinal)
+                && int.TryParse(kullanici.KullaniciAdi[7..],out int pid))
+        {
+            var p=await _context.Personeller.SingleOrDefaultAsync(x=>x.Id==pid && x.AktifMi);
+            adSoyad=p?.AdSoyad;
+        }
         if (adSoyad == null)
         {
             return new(false, "Giris yapilamadi.");

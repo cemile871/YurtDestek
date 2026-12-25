@@ -7,7 +7,7 @@ namespace YurtDestek.Desktop;
 public class YonetimKayitFormu : YurtFormu
 {
     private readonly TableLayoutPanel _alanlar = new();
-    private readonly SimpleButton _kaydet = new();
+    private readonly SimpleButton _kaydet = new YdButon();
 
     [System.ComponentModel.Browsable(false)]
     [System.ComponentModel.DesignerSerializationVisibility(
@@ -98,7 +98,7 @@ public class YonetimKayitFormu : YurtFormu
             }
         };
 
-        var vazgec = new SimpleButton
+        var vazgec = new YdButon
         {
             Text = "Vazgeç",
             Size = new Size(110, 42),

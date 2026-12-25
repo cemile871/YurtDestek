@@ -19,8 +19,7 @@ public class ArizaIslemFormu : YurtFormu
     private readonly System.Windows.Forms.ComboBox
         _oncelik = new();
 
-    private readonly System.Windows.Forms.ComboBox
-        _puan = new();
+    private int _puan;
 
     private readonly MemoEdit _yorum = new();
 
@@ -60,6 +59,7 @@ public class ArizaIslemFormu : YurtFormu
         }
         else if (ariza.Durum == ArizaDurumu.Cozuldu)
         {
+            Text="YurtDestek | Çözümü değerlendir";
             DegerlendirmeEkraniHazirla();
         }
         else
@@ -71,12 +71,13 @@ public class ArizaIslemFormu : YurtFormu
         _butonlar.Dock = DockStyle.Fill;
         _butonlar.FlowDirection = FlowDirection.RightToLeft;
 
-        var kapat = new SimpleButton
+        var kapat = new YdButon
         {
             Text = "Kapat",
-            Size = new Size(100, 40)
+            Size = new Size(94, ariza.Durum==ArizaDurumu.Cozuldu?50:40)
         };
 
+        _butonlar.WrapContents=false;_butonlar.AutoScroll=true;
         kapat.Click += (_, _) => Close();
 
         _butonlar.Controls.Add(kapat);
@@ -107,10 +108,11 @@ public class ArizaIslemFormu : YurtFormu
 
     private void ButonEkle(string metin, Func<Task> islem)
     {
-        var buton = new SimpleButton
+        var buton = new YdButon
         {
-            Text = metin,
-            Size = new Size(200, 40)
+            Text = metin=="Çözümü onayla"?"✓  Çözümü onayla":metin,
+            Tag = metin=="Çözümü onayla"?YurtTema.AnaButon:null,
+            Size = _ariza.Durum==ArizaDurumu.Cozuldu?new Size(metin=="Çözümü onayla"?218:155,50):new Size(200, 40)
         };
 
         buton.Click += async (_, _) =>
@@ -204,35 +206,89 @@ public class ArizaIslemFormu : YurtFormu
 
     private void DegerlendirmeEkraniHazirla()
     {
-        SatirEkle(UstBaslik(
-            "Arızanız çözüldü mü?", 17), 50);
-
-        SatirEkle(UstBaslik("Çözüm puanı", 11), 30);
-
-        _puan.DropDownStyle = ComboBoxStyle.DropDownList;
-
-        _puan.Items.AddRange(new object[]
-        {
-            "1 - Çok kötü",
-            "2 - Kötü",
-            "3 - Orta",
-            "4 - İyi",
-            "5 - Çok iyi"
-        });
-
-        _puan.SelectedIndex = 4;
-
-        SatirEkle(_puan, 45);
-
-        SatirEkle(UstBaslik(
-            "Yorumunuz / Tekrar açma gerekçeniz", 11), 45);
-
-        _yorum.Properties.MaxLength = 2000;
-
-        SatirEkle(_yorum, 155);
-
+        var kart=YurtModern.Kart(3,42,108,44);
+        kart.Padding=new Padding(14,10,14,10);
+        kart.Margin=new Padding(3,8,3,6);
+        kart.Controls.Add(YurtModern.Metin("Çözümden ne kadar memnun kaldınız?",15,true),0,0);
+        var satir=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=5,RowCount=1,Margin=Padding.Empty};
+        satir.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        var sonuc=YurtModern.Metin("Puan vermek için bir yıldız seçin.",11,true);
+        sonuc.Tag="ipucu";sonuc.Padding=new Padding(12,0,0,0);
+        var yildizlar=new Yildiz[5];
+        void Sec(int n){
+            _puan=n;
+            for(int j=0;j<5;j++){
+                var b=yildizlar[j];
+                b.Dolu=j<n;b.Secili=j+1==n;
+                b.AccessibleName=b.Text+(b.Secili?" seçildi":"");
+                b.Invalidate();
+            }
+            sonuc.Text=$"Puanınız   {n} / 5    ·    {Yildiz.Ad(n)}";
+        }
+        for(int i=0;i<5;i++){
+            int n=i+1;
+            satir.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,20));
+            var b=yildizlar[i]=new Yildiz(n);
+            b.Click+=(_,_)=>Sec(n);
+            b.PreviewKeyDown+=(_,e)=>{if(e.KeyCode is Keys.Left or Keys.Right)e.IsInputKey=true;};
+            b.KeyDown+=(_,e)=>{
+                if(e.KeyCode is Keys.Left or Keys.Right){
+                    int hedef=Math.Clamp(n+(e.KeyCode==Keys.Right?1:-1),1,5);
+                    yildizlar[hedef-1].Focus();Sec(hedef);e.SuppressKeyPress=true;
+                }
+            };
+            satir.Controls.Add(b,i,0);
+        }
+        kart.Controls.Add(satir,0,1);kart.Controls.Add(sonuc,0,2);
+        SatirEkle(kart,234);
+        SatirEkle(YurtModern.Metin("Yorumunuz veya tekrar açma gerekçeniz",12,true),42);
+        _yorum.Properties.MaxLength=2000;
+        _yorum.Properties.NullValuePrompt="Onaylarken yorum isteğe bağlı. Tekrar açmak için en az 5 karakter yazın.";
+        _yorum.Properties.BorderStyle=DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
+        var alan=new Panel{Tag=YurtTema.Kart,Padding=new Padding(12,9,12,9)};
+        _yorum.Dock=DockStyle.Fill;alan.Controls.Add(_yorum);
+        SatirEkle(alan,136);
+        SatirEkle(YurtModern.Metin("Sorun devam ediyorsa puan vermeden tekrar açabilirsiniz.",10,false,true),32);
         ButonEkle("Çözümü onayla", OnaylaAsync);
         ButonEkle("Tekrar aç", TekrarAcAsync);
+    }
+
+    private sealed class Yildiz : System.Windows.Forms.Button
+    {
+        internal bool Dolu,Secili;
+        private bool _ust;
+        internal static string Ad(int n)=>n switch{1=>"Çok kötü",2=>"Kötü",3=>"Orta",4=>"İyi",5=>"Çok iyi",_=>""};
+        internal Yildiz(int n){
+            Text=$"{n} · {Ad(n)}";AccessibleName=Text;Cursor=Cursors.Hand;
+            Dock=DockStyle.Fill;Margin=new Padding(4,5,4,5);DoubleBuffered=true;ResizeRedraw=true;
+            MouseEnter+=(_,_)=>{_ust=true;Invalidate();};
+            MouseLeave+=(_,_)=>{_ust=false;Invalidate();};
+            GotFocus+=(_,_)=>Invalidate();LostFocus+=(_,_)=>Invalidate();
+        }
+        protected override void OnPaint(PaintEventArgs e){
+            int w=Width,h=Height;if(w<34||h<40)return;
+            var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.Clear(YurtTema.Yuzey);
+            var renk=Secili?YurtTema.Vurgu:(_ust||Focused)?YdCiz.Ton:YurtTema.Koyu?Color.FromArgb(44,44,75):Color.FromArgb(248,246,255);
+            var r=new Rectangle(1,1,w-3,h-3);
+            YdCiz.Kutu(g,r,15,renk,_ust||Focused?YurtTema.VurguAcik:YurtTema.Cizgi);
+            float cap=Math.Min(23,Math.Min(w/3f,(h-34)/2f)),cy=(h-25)/2f;
+            var pts=new PointF[10];
+            for(int j=0;j<10;j++){
+                double a=j*Math.PI/5-Math.PI/2;
+                float t=j%2==0?cap:cap*.49f;
+                pts[j]=new PointF(w/2f+(float)Math.Cos(a)*t,cy+(float)Math.Sin(a)*t);
+            }
+            using var dolgu=new SolidBrush(Dolu?Color.FromArgb(255,200,54):YurtTema.Yuzey);
+            using var cizgi=new Pen(Dolu?(Secili?Color.FromArgb(255,225,120):Color.FromArgb(193,118,5)):YurtTema.VurguAcik,2.2f){LineJoin=System.Drawing.Drawing2D.LineJoin.Round};
+            g.FillPolygon(dolgu,pts);g.DrawPolygon(cizgi,pts);
+            YdCiz.Yazi(g,Text,new Rectangle(0,h-34,w,28),w<110?9:10,Secili?Color.White:YurtTema.Metin,true,true);
+            if(Focused&&ShowFocusCues){
+                using var odak=YdCiz.Yol(Rectangle.Inflate(r,-4,-4),11);
+                using var kalem=new Pen(Secili?Color.White:YurtTema.VurguAcik){DashStyle=System.Drawing.Drawing2D.DashStyle.Dot};
+                g.DrawPath(kalem,odak);
+            }
+        }
     }
 
     private async Task GuncelleAsync()
@@ -286,8 +342,12 @@ public class ArizaIslemFormu : YurtFormu
 
     private async Task OnaylaAsync()
     {
+        if (_puan is < 1 or > 5){
+            XtraMessageBox.Show("Lütfen çözümü onaylamadan önce bir yıldız seçin.","Çözüm puanı");
+            return;
+        }
         var cevap = XtraMessageBox.Show(
-            "Arızanın çözüldüğünü onaylıyor musunuz?",
+            $"Çözümü {_puan}/5 puanla onaylıyor musunuz?",
             "Çözümü onayla",
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Question);
@@ -298,7 +358,7 @@ public class ArizaIslemFormu : YurtFormu
         await ArizaIslemApiClient.OnaylaAsync(
             _oturum,
             _ariza.Id,
-            _puan.SelectedIndex + 1,
+            _puan,
             _yorum.Text.Trim());
 
         XtraMessageBox.Show(

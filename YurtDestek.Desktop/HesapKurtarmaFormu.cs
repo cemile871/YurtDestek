@@ -25,7 +25,7 @@ public class HesapKurtarmaFormu : YurtFormu
             : "Şifremi unuttum";
 
         Text = "YurtDestek | " + baslik;
-        ClientSize = new Size(540, 620);
+        ClientSize = new Size(586, 680);
         MinimumSize = new Size(460, 460);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = Color.White;
@@ -42,13 +42,14 @@ public class HesapKurtarmaFormu : YurtFormu
             ForeColor = Color.FromArgb(20, 46, 70)
         };
 
-        SatirEkle(ustBaslik, 60);
+        SatirEkle(ustBaslik, 56);
+        SatirEkle(new Label{Text="Kod kayıtlı telefona gönderilir. Sunum hesabı için giriş ekranında kurulumda belirlediğiniz şifreyi kullanın.",Tag="ipucu",Padding=new Padding(8,0,8,0)},72);
 
         _numara.Text = kullaniciAdi;
 
         AlanEkle("Öğrenci numarası", _numara);
 
-        var kodButonu = new SimpleButton
+        var kodButonu = new YdButon
         {
             Text = "Doğrulama kodu iste"
         };
@@ -72,7 +73,7 @@ public class HesapKurtarmaFormu : YurtFormu
 
         AlanEkle("Yeni şifre tekrar", _tekrar);
 
-        var kaydet = new SimpleButton
+        var kaydet = new YdButon
         {
             Text = etkinlestirme
                 ? "Hesabı etkinleştir"

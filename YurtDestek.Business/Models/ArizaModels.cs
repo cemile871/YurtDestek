@@ -1,4 +1,4 @@
-﻿using YurtDestek.Core.Enums;
+using YurtDestek.Core.Enums;
 
 namespace YurtDestek.Business.Models;
 
@@ -38,3 +38,9 @@ public record ArizaKayitSonucu(
 public record ArizaSayfaModel(List<ArizaListeModel> Kayitlar, int Toplam, int Acik, int Cozulmus,
     int AcilAcik, int Gecikmis, int FiltreliToplam, int Sayfa,
     List<string> Kategoriler, List<string> Bloklar, List<string> Personeller);
+
+public record OzetGrup(string Ad, int Sayi);
+public record GunOzet(string Gun, int Yeni, int Cozulen);
+public record OperasyonOzet(int Acik, int BugunYeni, int Acil, int Atanmamis, int Islemde, int Gecikmis, int BugunCozulen,
+    List<GunOzet> Gunler, List<OzetGrup> Bloklar, List<OzetGrup> Kategoriler, List<OzetGrup> Personeller,
+    List<ArizaListeModel> Kritik, List<ArizaListeModel> Son, List<ArizaListeModel> Tekrar);

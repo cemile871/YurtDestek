@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using YurtDestek.Business.Services;
@@ -27,6 +27,13 @@ public class BildirimController : ControllerBase
     {
         return Ok(
             await _service.ListeleAsync(KullaniciId));
+    }
+
+    [HttpGet("sayfa")]
+    public async Task<IActionResult> Sayfa(int sayfa = 0, bool okunmamis = false, CancellationToken ct = default)
+    {
+        var sonuc = await _service.SayfalaAsync(KullaniciId,sayfa,okunmamis,ct);
+        return Ok(new { sonuc.Kayitlar, sonuc.Toplam, Okunmamis = await _service.OkunmamisSayisiAsync(KullaniciId) });
     }
 
     [HttpGet("okunmamis-sayisi")]

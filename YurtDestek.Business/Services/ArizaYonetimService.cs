@@ -157,7 +157,7 @@ public class ArizaYonetimService
     public async Task<IslemSonucu> DurumDegistirAsync(
     int arizaId,
     int yoneticiId,
-    ArizaDurumModel model)
+    ArizaDurumModel model,int? teknikId=null)
     {
         string aciklama = model.Aciklama?.Trim() ?? "";
 
@@ -197,7 +197,19 @@ public class ArizaYonetimService
         if (ariza == null)
             return new(false, "Ariza bulunamadi.");
 
-        if (!GecisGecerliMi(ariza.Durum, model.Durum))
+        bool ustlen=false;
+        if(teknikId.HasValue)
+        {
+            int pid=teknikId.Value;
+            var p=await _context.Personeller.Include(x=>x.UzmanlikKategorileri).FirstOrDefaultAsync(x=>x.Id==pid && x.AktifMi);
+            if(p==null)return new(false,"Personel etkin değil.");
+            ustlen=model.Durum==ArizaDurumu.PersonelAtandi && ariza.PersonelId==null &&
+                   ariza.Durum==ArizaDurumu.Inceleniyor && p.MusaitMi && p.UzmanlikKategorileri.Any(k=>k.Id==ariza.KategoriId);
+            if(ustlen) ariza.PersonelId=pid;
+            else if(ariza.PersonelId!=pid || model.Durum is not (ArizaDurumu.Islemde or ArizaDurumu.Cozuldu))
+                return new(false,"Görev değişmiş. Listeyi kontrol edin.");
+        }
+        if (!ustlen && !GecisGecerliMi(ariza.Durum, model.Durum))
         {
             return new(false,
                 "Bu durum degisikligine izin verilmiyor.");

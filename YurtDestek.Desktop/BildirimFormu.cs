@@ -56,7 +56,7 @@ public class BildirimFormu : YurtFormu
         _filtre.Items.AddRange(new object[] { "Tüm bildirimler", "Okunmamış", "Okunmuş" });
         _filtre.SelectedIndex = 0;
         _filtre.SelectedIndexChanged += (_, _) => ListeyiGoster();
-        arac.Controls.Add(_filtre);
+        arac.Controls.Add(new Alan7(_filtre,202,""));
         arac.Controls.Add(Buton("Yenile", YukleAsync));
         arac.Controls.Add(Buton("Okundu işaretle", async () =>
         {
@@ -88,7 +88,7 @@ public class BildirimFormu : YurtFormu
         tarih.Width = 160;
         tarih.DisplayFormat.FormatType = DevExpress.Utils.FormatType.DateTime;
         tarih.DisplayFormat.FormatString = "dd.MM.yyyy HH:mm";
-        YurtTablo.Uyarla(_grid, _view);
+        YurtTablo.Uyarla(_grid, _view,false);arac.Controls.Add(Alan7.Bul(_view,"Bildirim ara",245));
         _view.FocusedRowChanged += (_, _) => DetayGoster();
         alan.Controls.Add(_grid, 0, 0);
 
@@ -142,7 +142,7 @@ public class BildirimFormu : YurtFormu
 
     private SimpleButton Buton(string metin, Func<Task> islem)
     {
-        var b = new SimpleButton { Text = metin, Size = new Size(145, 40) };
+        var b = new YdButon { Text = metin, Size = new Size(145, 40) };
         b.Click += async (_, _) => await GuvenliAsync(islem);
         return b;
     }

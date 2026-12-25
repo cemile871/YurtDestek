@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -24,6 +24,8 @@ internal sealed class YurtSayfaAlani : Panel
         Dock = DockStyle.Fill;
         Margin = new Padding(0);
     }
+
+    internal YurtFormu? AktifSayfa => _aktif as YurtFormu;
 
     internal void AnaSayfa(string ad, Control kontrol)
     {

@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using YurtDestek.Business.Models;
 using YurtDestek.Data.Context;
 
@@ -30,6 +30,18 @@ public class BildirimService
                 x.OkunduMu,
                 x.OlusturmaTarihi))
             .ToListAsync();
+    }
+
+    public async Task<(List<BildirimListeModel> Kayitlar, int Toplam)> SayfalaAsync(
+        int kullaniciId, int sayfa, bool sadeceOkunmamis, CancellationToken ct)
+    {
+        var q = _context.Bildirimler.AsNoTracking().Where(x => x.KullaniciId == kullaniciId);
+        if (sadeceOkunmamis) q = q.Where(x => !x.OkunduMu);
+        int toplam = await q.CountAsync(ct);
+        int atla = Math.Clamp(sayfa,0,Math.Max(0,(toplam-1)/25))*25;
+        var liste = await q.OrderByDescending(x => x.OlusturmaTarihi).ThenByDescending(x=>x.Id)
+            .Skip(atla).Take(25).Select(x => new BildirimListeModel(x.Id,x.ArizaId,x.Baslik,x.Mesaj,x.Tur,x.OkunduMu,x.OlusturmaTarihi)).ToListAsync(ct);
+        return (liste,toplam);
     }
 
     public async Task<int> OkunmamisSayisiAsync(

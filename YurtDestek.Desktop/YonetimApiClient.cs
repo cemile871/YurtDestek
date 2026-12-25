@@ -16,6 +16,8 @@ public record OdaKaydi(
     List<int>? DoluYatakNumaralari = null,
     int YatagiBelirsizOgrenciSayisi = 0)
 {
+    public string Duzenle => "Düzenle  ›";
+    public string Gecmis => "Arıza geçmişi  ›";
     public string Gorunum => $"{Blok}-{OdaNumarasi}";
 }
 
@@ -32,6 +34,9 @@ public record OgrenciKaydi(
     bool HesapEtkinMi,
     int? YatakNumarasi = null)
 {
+    public string Duzenle => "Düzenle  ›";
+    public string Gecmis => "Arıza geçmişi  ›";
+    public string TelefonMaskesi => YurtDestek.Core.Enums.RaporKurallari.TelefonMaskele(Telefon);
     public string YatakGorunum => YatakNumarasi?.ToString() ?? "Atanmamış";
 }
 

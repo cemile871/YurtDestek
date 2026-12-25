@@ -31,9 +31,9 @@ public record ArizaSayfaCevabi(List<ArizaApiKaydi> Kayitlar, int Toplam, int Aci
 public static class ArizaApiClient
 {
     public static async Task<ArizaSayfaCevabi> SayfaAsync(OturumBilgisi oturum, int sayfa, int durum,
-        int oncelik, int siralama, string kategori, string blok, string personel, string arama, CancellationToken ct)
+        int oncelik, int siralama, string kategori, string blok, string personel, string arama, CancellationToken ct, int sayfaBoyutu = 50, string kapsam = "sayfa")
     {
-        var url = $"api/ariza/sayfa?sayfa={sayfa}&durum={durum}&oncelik={oncelik}&siralama={siralama}" +
+        var url = $"api/ariza/{kapsam}?sayfa={sayfa}&durum={durum}&oncelik={oncelik}&siralama={siralama}&sayfaBoyutu={sayfaBoyutu}" +
             $"&kategori={Uri.EscapeDataString(kategori)}&blok={Uri.EscapeDataString(blok)}" +
             $"&personel={Uri.EscapeDataString(personel)}&arama={Uri.EscapeDataString(arama)}";
         using var istek = new HttpRequestMessage(HttpMethod.Get, url);

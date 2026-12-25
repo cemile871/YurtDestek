@@ -150,6 +150,10 @@ public class ArizaDetayFormu : YurtFormu
 
             if (fotograflar.Count == 0)
                 _fotoBilgi.Text = "Bu arızaya fotoğraf eklenmemiş.";
+            if(fotograflar.Count==0 && _fotograflar.Parent!=null) {
+                _fotograflar.Parent.Visible=false;
+                if(WindowState==FormWindowState.Normal){MinimumSize=new Size(600,400);Height=435;}
+            }
         }
         catch
         {

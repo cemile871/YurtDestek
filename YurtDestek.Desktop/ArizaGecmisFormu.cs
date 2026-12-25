@@ -18,8 +18,7 @@ public class ArizaGecmisFormu : YurtFormu
 {
     private readonly OturumBilgisi _oturum;
     private readonly int _arizaId;
-    private readonly GridControl _grid = new();
-    private readonly SimpleButton _yenile = new() { Text = "Yenile" };
+    private readonly YurtKartAkisi _akis = new();
     private bool _yukleniyor;
 
     public ArizaGecmisFormu(OturumBilgisi oturum, int arizaId)
@@ -51,26 +50,16 @@ public class ArizaGecmisFormu : YurtFormu
         }, 0, 0);
 
         var araclar = new FlowLayoutPanel { Dock = DockStyle.Fill };
-        _yenile.Size = new Size(120, 35);
-        araclar.Controls.Add(_yenile);
-        var kapat = new SimpleButton { Text = "Kapat", Size = new Size(120, 35) };
+        var kapat = new YdButon { Text = "Kapat", Size = new Size(120, 35) };
         kapat.Click += (_, _) => Close();
         araclar.Controls.Add(kapat);
         govde.Controls.Add(araclar, 0, 1);
 
-        var view = new GridView(_grid);
-        _grid.MainView = view;
-        _grid.Dock = DockStyle.Fill;
-        view.OptionsBehavior.Editable = false;
-        view.OptionsView.ShowGroupPanel = false;
-        view.OptionsView.ColumnAutoWidth = false;
-        view.Columns.AddVisible("Tarih", "Tarih ve saat").Width = 145;
-        view.Columns.AddVisible("EskiDurum", "Önceki durum").Width = 125;
-        view.Columns.AddVisible("YeniDurum", "Yeni durum").Width = 125;
-        view.Columns.AddVisible("Aciklama", "İşlem açıklaması").Width = 450;
-        govde.Controls.Add(_grid, 0, 2);
-        _yenile.Click += async (_, _) => await YukleAsync();
-        Shown += async (_, _) => await YukleAsync();
+        govde.Controls.Add(_akis, 0, 2);
+        var timer=new System.Windows.Forms.Timer{Interval=Tercih.Sure};
+        timer.Tick+=async(_,_)=>{if(Tercih.Uygun(this) && _akis.AutoScrollPosition.Y==0) await YukleAsync(true);};
+        Disposed+=(_,_)=>timer.Dispose();
+        Shown += async (_, _) => {await YukleAsync();if(!IsDisposed)timer.Start();};
     }
 
     // Ortak detay formuna bağlanır: öğrenci yalnız kendi arızasını görebilir;
@@ -85,7 +74,7 @@ public class ArizaGecmisFormu : YurtFormu
                 Name = "YurtDestekGecmisAraclari",
                 Dock = DockStyle.Bottom, Height = 52, Padding = new Padding(12, 5, 12, 5)
             };
-            var buton = new SimpleButton { Text = "İşlem geçmişini görüntüle", Dock = DockStyle.Fill };
+            var buton = new YdButon { Text = "İşlem geçmişini görüntüle", Dock = DockStyle.Fill };
             buton.Click += (_, _) =>
             {
                 using var gecmis = new ArizaGecmisFormu(oturum, arizaId);
@@ -112,36 +101,35 @@ public class ArizaGecmisFormu : YurtFormu
         _ => durum.ToString() ?? "—"
     };
 
-    private async Task YukleAsync()
+    private async Task YukleAsync(bool sessiz=false)
     {
         if (_yukleniyor) return;
         _yukleniyor = true;
-        _yenile.Enabled = false;
         try
         {
             var kayitlar = await YonetimApiClient.ListeleAsync<ArizaGecmisKaydi>(
                 _oturum, $"api/ariza-yonetim/{_arizaId}/gecmis");
             if (IsDisposed || Disposing) return;
-            _grid.DataSource = kayitlar.OrderBy(x => x.Tarih).ThenBy(x => x.Id)
-                .Select(x => new
-                {
-                    Tarih = (x.Tarih.Kind == DateTimeKind.Unspecified
-                        ? DateTime.SpecifyKind(x.Tarih, DateTimeKind.Utc)
-                        : x.Tarih).ToLocalTime().ToString("dd.MM.yyyy HH:mm"),
-                    EskiDurum = DurumMetni(x.EskiDurum),
-                    YeniDurum = DurumMetni(x.YeniDurum),
-                    x.Aciklama
-                }).ToList();
+            if(Ayni(kayitlar,sessiz))return;
+            _akis.Temizle();
+            foreach(var x in kayitlar.OrderBy(x=>x.Tarih).ThenBy(x=>x.Id))
+            {
+                var kart=YurtModern.Kart(3,32,28);
+                var bas=YurtModern.Metin("●  "+DurumMetni(x.YeniDurum),15,true);bas.Tag=YurtModern.DurumTag(x.YeniDurum);
+                kart.Controls.Add(bas,0,0);kart.Controls.Add(YurtModern.Metin(YurtModern.Tarih(x.Tarih)+"  ·  Önceki: "+DurumMetni(x.EskiDurum),11,false,true),0,1);
+                kart.Controls.Add(YurtModern.Metin(x.Aciklama,11),0,2);_akis.Ekle(kart,153);
+            }
+            if(kayitlar.Count==0)_akis.Ekle(YurtModern.Metin("Henüz işlem geçmişi yok."),50);
+            YurtTema.Uygula(this);
         }
         catch
         {
-            if (!IsDisposed && !Disposing)
+            if (!sessiz && !IsDisposed && !Disposing)
                 XtraMessageBox.Show("İşlem geçmişi alınamadı. Bağlantınızı ve erişim yetkinizi kontrol edin.");
         }
         finally
         {
             _yukleniyor = false;
-            if (!IsDisposed && !Disposing) _yenile.Enabled = true;
         }
     }
 }

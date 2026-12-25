@@ -30,7 +30,7 @@ public class TemelPanelFormu : YurtFormu
             Location = new Point(20, 20)
         };
 
-        var cikis = new SimpleButton
+        var cikis = new YdButon
         {
             Text = "Çıkış yap",
             Dock = DockStyle.Right,

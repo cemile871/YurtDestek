@@ -41,7 +41,7 @@ public class YoneticiArizaIslemFormu : YurtFormu
     $"Atanan personel: {ariza.PersonelAdSoyad ?? "Henüz atanmadı"}",
     12, 35);
 
-        var benzer = new SimpleButton
+        var benzer = new YdButon
         {
             Text = "Aynı odadaki benzer arızaları göster"
         };
@@ -69,7 +69,7 @@ public class YoneticiArizaIslemFormu : YurtFormu
 
             SatirEkle(_personeller, 45);
 
-            var ata = new SimpleButton
+            var ata = new YdButon
             {
                 Text = ariza.Durum == ArizaDurumu.PersonelAtandi
     ? "Personeli değiştir"
@@ -102,7 +102,7 @@ public class YoneticiArizaIslemFormu : YurtFormu
 
             SatirEkle(_aciklama, 110);
 
-            var durumButonu = new SimpleButton
+            var durumButonu = new YdButon
             {
                 Tag = YurtTema.AnaButon,
                 Text = sonrakiDurum.Value switch
@@ -121,7 +121,7 @@ public class YoneticiArizaIslemFormu : YurtFormu
             SatirEkle(durumButonu, 55);
         }
 
-        var kapat = new SimpleButton
+        var kapat = new YdButon
         {
             Text = "Kapat"
         };

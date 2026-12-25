@@ -9,192 +9,188 @@ public class ArizaBildirimFormu : YurtFormu
 {
     private readonly OturumBilgisi _oturum;
     internal event Action<object?, bool>? SayfaTamamlandi;
-    private bool _kaydediliyor, _oneriBekliyor;
+    private bool _kaydediliyor, _kategoriElle, _oncelikElle;
+    private CancellationTokenSource? _oneriIstek;
 
     private readonly TextEdit _baslik = new();
     private readonly MemoEdit _aciklama = new();
     private readonly System.Windows.Forms.ComboBox _kategori = new();
     private readonly System.Windows.Forms.ComboBox _oncelik = new();
-    private readonly SimpleButton _oneri = new();
-    private readonly SimpleButton _kaydet = new();
+    private readonly SimpleButton _oneri = new YdButon();
+    private readonly SimpleButton _kaydet = new YdButon();
     private readonly Label _sonuc = new();
     private readonly List<string> _fotografYollari = new();
-    private readonly SimpleButton _fotoSec = new();
+    
     private readonly FlowLayoutPanel _fotografAlan = new() { Dock = DockStyle.Fill, WrapContents = false, AutoScroll = true };
     private readonly Label _fotoSayac = new();
     private readonly System.Windows.Forms.ProgressBar _ilerleme = new() { Dock = DockStyle.Fill, Visible = false };
     private const int FotografSiniri = 3;
 
+    private readonly List<SecimKarti> _karolar=new();
+    private readonly List<KategoriSecenek> _hizli=new();
+    private readonly ContextMenuStrip _diger=new();
+    private readonly ToolTip _ipucu=new();
+    private readonly TableLayoutPanel _kategoriler=new(){ColumnCount=5,RowCount=1,Dock=DockStyle.Fill,Margin=Padding.Empty};
+    private void KaroDurumu(){
+        var sec=_kategori.SelectedItem as KategoriSecenek;
+        for(int i=0;i<_karolar.Count;i++){
+            var k=_karolar[i];
+            bool son=i==_karolar.Count-1;
+            k.Secili=sec!=null && (son?!_hizli.Contains(sec):_hizli[i]==sec);
+            if(son)k.Text=k.Secili?sec!.Ad+" ▾":"Diğer  ▾";
+            k.AccessibleName=k.Text+(k.Secili?" seçildi":"");k.Invalidate();
+        }
+    }
+    void KaroKur(List<KategoriSecenek> liste){
+        var tipler=new[]{("Su Tesisati","Su tesisatı","su"),("Elektrik","Elektrik","elektrik"),("Isitma","Isıtma","isitma"),("Internet","İnternet","internet")};
+        void Sec(KategoriSecenek k){if(_kaydediliyor)return;_kategoriElle=true;_kategori.SelectedItem=k;KaroDurumu();}
+        foreach(var (ad,etiket,ikon) in tipler){
+            var kayit=liste.FirstOrDefault(x=>x.Ad==ad||string.Equals(x.Ad,etiket,StringComparison.CurrentCultureIgnoreCase));
+            if(kayit==null)continue;
+            _hizli.Add(kayit);
+            _karolar.Add(new SecimKarti(etiket,ikon,()=>Sec(kayit)));
+        }
+        foreach(var diger in liste.Except(_hizli)){
+            var ad=diger.Ad switch{"Kapi ve Pencere"=>"Kapı ve pencere","Aydinlatma"=>"Aydınlatma","Diger"=>"Diğer",_=>diger.Ad};
+            _diger.Items.Add(ad,null,(_,_)=>Sec(diger));
+        }
+        var menu=new SecimKarti("Diğer  ▾","diger",()=>{if(!_kaydediliyor)_diger.Show(_karolar.Last(),new Point(0,_karolar.Last().Height));});
+        menu.Enabled=_diger.Items.Count>0;_karolar.Add(menu);
+        _kategoriler.RowStyles.Add(new RowStyle(SizeType.Percent,100));_kategoriler.ColumnCount=_karolar.Count;
+        for(int i=0;i<_karolar.Count;i++){
+            _kategoriler.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100f/_karolar.Count));
+            _kategoriler.Controls.Add(_karolar[i],i,0);
+        }
+        _kategori.SelectedIndexChanged+=(_,_)=>KaroDurumu();KaroDurumu();
+    }
+
     public ArizaBildirimFormu(OturumBilgisi oturum)
     {
-        _oturum = oturum;
-
-        Text = "YurtDestek | Yeni arıza bildir";
-        StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(760, 690);
-        MinimumSize = new Size(620, 545);
-        BackColor = Color.White;
-
-        var form = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 2,
-            RowCount = 13,
-            Padding = new Padding(22),
-            Tag = YurtTema.Kart
-        };
-
-        form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-
-        void TamSatir(Control kontrol, int satir)
-        {
-            form.Controls.Add(kontrol, 0, satir);
-            form.SetColumnSpan(kontrol, 2);
+        _oturum=oturum;Text="YurtDestek | Arıza bildirimi oluştur";
+        ClientSize=new Size(1150,780);StartPosition=FormStartPosition.CenterParent;
+        var dis=new Panel{Dock=DockStyle.Fill,AutoScroll=true};
+        var kok=new TableLayoutPanel{ColumnCount=2,RowCount=2,Padding=new Padding(14),Margin=Padding.Empty};
+        kok.RowStyles.Add(new RowStyle(SizeType.Absolute,130));kok.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        kok.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));kok.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,285));
+        var ust=YdCiz.Baslik("Arıza Bildirimi Oluştur","Odanda bir sorun mu var? Bildir, ilgilenelim.");
+        kok.Controls.Add(ust,0,0);kok.SetColumnSpan(ust,2);
+        var form=YurtModern.Kart(10);form.Padding=new Padding(17,10,17,10);form.Margin=new Padding(0,9,0,0);
+        form.RowStyles.Clear();
+        int[] olcu={36,90,36,48,36,-100,42,110,10,58};
+        foreach(int h in olcu)form.RowStyles.Add(new RowStyle(h<0?SizeType.Percent:SizeType.Absolute,Math.Abs(h)));
+        kok.Controls.Add(form,0,1);
+        Control Adim(int n,string metin){
+            var c=YdCiz.Alan((g,w,h)=>{
+                g.Clear(YurtTema.Yuzey);int d=Math.Min(30,h-3);
+                if(d<3)return;
+                using var b=new SolidBrush(YurtTema.Vurgu);g.FillEllipse(b,3,(h-d)/2,d,d);
+                YdCiz.Yazi(g,n.ToString(),new Rectangle(3,(h-d)/2,d,d),10,Color.White,true,true);
+                YdCiz.Yazi(g,metin,new Rectangle(12+d,0,w-d-12,h),w<390?10:12,YurtTema.Metin,true);
+            });c.AccessibleName=metin;return c;
         }
-
-        int[] satirlar = { 50, 30, 44, 30, 115, 30, 45, 50, 70, 34, 156, 28, 56 };
-
-        foreach (int yukseklik in satirlar)
-            form.RowStyles.Add(
-                new RowStyle(SizeType.Absolute, yukseklik));
-
-        TamSatir(Etiket("Yeni arıza bildir", 23), 0);
-        TamSatir(Etiket("Arıza başlığı"), 1);
-
-        _baslik.Dock = DockStyle.Fill;
-        _baslik.Properties.AutoHeight = false;
-        _baslik.Properties.MaxLength = 200;
-        _baslik.Properties.NullValuePrompt = "Örn. Kalorifer çalışmıyor";
-        TamSatir(_baslik, 2);
-
-        TamSatir(Etiket("Açıklama"), 3);
-
-        _aciklama.Dock = DockStyle.Fill;
-        _aciklama.Properties.MaxLength = 4000;
-        _aciklama.Properties.NullValuePrompt = "Yaşadığınız sorunu kısaca açıklayın.";
-        TamSatir(_aciklama, 4);
-
-        form.Controls.Add(Etiket("Kategori"), 0, 5);
-
-        _kategori.Dock = DockStyle.Fill;
-        _kategori.DropDownStyle = ComboBoxStyle.DropDownList;
-        form.Controls.Add(_kategori, 0, 6);
-
-        form.Controls.Add(Etiket("Öncelik"), 1, 5);
-
-        _oncelik.Dock = DockStyle.Fill;
-        _oncelik.DropDownStyle = ComboBoxStyle.DropDownList;
-
-        _oncelik.Items.AddRange(
-            new object[] { "Düşük", "Normal", "Yüksek", "Acil" });
-
-        _oncelik.SelectedIndex = 1;
-        form.Controls.Add(_oncelik, 1, 6);
-
-        _oneri.Text = "Yapay zekâ önerisi al";
-        _oneri.Dock = DockStyle.Fill;
-        _oneri.Enabled = false;
-
-        _oneri.Click += async (_, _) =>
-            await OneriAlAsync();
-
-        var islemler = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            WrapContents = false
+        TableLayoutPanel Iki(int en){
+            var p=new TableLayoutPanel{ColumnCount=2,RowCount=1,Dock=DockStyle.Fill,Margin=Padding.Empty};
+            p.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));p.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,en));return p;
+        }
+        var bas=Iki(220);bas.Controls.Add(Adim(1,"Arıza kategorisi"),0,0);
+        var oda=YurtModern.Metin("Kayıtlı odam",10,true);oda.Tag="ipucu";oda.Padding=new Padding(10,0,0,0);
+        bas.Controls.Add(oda,1,0);form.Controls.Add(bas,0,0);
+        Shown+=async(_,_)=>{
+            try{var v=await YurtVeriApi.Getir<ProfilVerisi>(_oturum,"api/hesap/ben");
+                if(!IsDisposed)oda.Text=$"Kayıtlı oda    {v.Blok}-{v.OdaNumarasi}";}catch{}
         };
-
-        _oneri.Dock = DockStyle.None;
-        _oneri.Size = new Size(190, 38);
-
-        _fotoSec.Text = "Fotoğraf ekle";
-        _fotoSec.Size = new Size(165, 38);
-
-        _fotoSec.Click += (_, _) => FotografSec();
-
-        var fotoTemizle = new SimpleButton
-        {
-            Text = "Fotoğrafları temizle",
-            Size = new Size(165, 38)
-        };
-
-        fotoTemizle.Click += (_, _) =>
-        {
-            if (_kaydediliyor) return;
-            _fotografYollari.Clear();
-            FotograflariGoster();
-        };
-
-        islemler.Controls.Add(_oneri);
-        islemler.Controls.Add(_fotoSec);
-        islemler.Controls.Add(fotoTemizle);
-
-        TamSatir(islemler, 7);
-
-        _sonuc.Text = "Kategori ve öncelik önerisi burada gösterilecek.";
-        _sonuc.Dock = DockStyle.Fill;
-        _sonuc.Tag = YurtTema.Soluk;
-        _sonuc.Padding = new Padding(5);
-        _sonuc.Font = new Font("Segoe UI", 10);
-        TamSatir(_sonuc, 8);
-
-        var butonlar = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.RightToLeft
-        };
-
-        _kaydet.Text = "Arızayı bildir";
-        _kaydet.Tag = YurtTema.AnaButon;
-        _kaydet.Size = new Size(160, 40);
-        _kaydet.Enabled = false;
-
-        _kaydet.Click += async (_, _) =>
-            await KaydetAsync();
-
-        var vazgec = new SimpleButton
-        {
-            Text = "Vazgeç",
-            Size = new Size(100, 40)
-        };
-
-        vazgec.Click += (_, _) =>
-        {
-            if (_kaydediliyor || _oneriBekliyor) return;
-            if (TopLevel) DialogResult = DialogResult.Cancel;
-            else
-            {
-                Temizle();
-                SayfaTamamlandi?.Invoke(this, false);
+        form.Controls.Add(_kategoriler,0,1);
+        form.Controls.Add(Adim(2,"Arıza başlığı  *"),0,2);
+        _baslik.Dock=DockStyle.Fill;_baslik.Properties.AutoHeight=false;_baslik.Properties.MaxLength=200;
+        _baslik.Properties.NullValuePrompt="Örn. Kalorifer ısınmıyor";
+        _aciklama.Dock=DockStyle.Fill;_aciklama.Properties.MaxLength=4000;
+        _aciklama.Properties.NullValuePrompt="Sorunun nerede ve ne zaman başladığını anlat…";
+        Control Alan(TextEdit edit){
+            var p=new Panel{Dock=DockStyle.Fill,Tag=YurtTema.Kart,Padding=new Padding(11,4,11,4)};
+            edit.Properties.BorderStyle=DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
+            p.Controls.Add(edit);return p;
+        }
+        form.Controls.Add(Alan(_baslik),0,3);
+        var ac=Iki(128);ac.Controls.Add(Adim(3,"Arıza açıklaması  *"),0,0);
+        var say=YurtModern.Metin("0 / 4000",10,false,true);
+        _aciklama.EditValueChanged+=(_,_)=>say.Text=$"{_aciklama.Text.Length} / 4000";
+        ac.Controls.Add(say,1,0);form.Controls.Add(ac,0,4);form.Controls.Add(Alan(_aciklama),0,5);
+        TableLayoutPanel Bol(){
+            var p=new TableLayoutPanel{ColumnCount=2,RowCount=1,Dock=DockStyle.Fill,Margin=Padding.Empty};
+            p.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            foreach(int n in new[]{46,54})p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,n));return p;
+        }
+        var alt=Bol();var etiket=Bol();var foto=Iki(76);
+        foto.Controls.Add(Adim(4,"Fotoğraf ekle"),0,0);_fotoSayac.Dock=DockStyle.Fill;foto.Controls.Add(_fotoSayac,1,0);
+        etiket.Controls.Add(foto,0,0);etiket.Controls.Add(Adim(5,"Öncelik seviyesi"),1,0);form.Controls.Add(etiket,0,6);
+        alt.Controls.Add(_fotografAlan,0,0);
+        _fotografAlan.AllowDrop=true;
+        _fotografAlan.DragEnter+=(_,e)=>e.Effect=!_kaydediliyor&&e.Data?.GetDataPresent(DataFormats.FileDrop)==true?DragDropEffects.Copy:DragDropEffects.None;
+        _fotografAlan.DragDrop+=(_,e)=>{if(!_kaydediliyor&&e.Data?.GetData(DataFormats.FileDrop) is string[] yollar)FotograflariEkle(yollar);};
+        _fotografAlan.AutoScroll=false;_fotografAlan.SizeChanged+=(_,_)=>FotoBoyut();
+        _oncelik.Items.AddRange(new object[]{"Düşük","Normal","Yüksek","Acil"});_oncelik.SelectedIndex=1;
+        var secimler=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=4,RowCount=1,Margin=Padding.Empty};
+        secimler.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        for(int i=0;i<4;i++){
+            int n=i;secimler.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,25));
+            var b=new SecimKarti(_oncelik.Items[n]!.ToString()!,"",()=>{if(!_kaydediliyor){_oncelikElle=true;_oncelik.SelectedIndex=n;}}){Seviye=n};
+            secimler.Controls.Add(b,n,0);
+        }
+        void Renkle(){foreach(SecimKarti b in secimler.Controls){b.Secili=b.Seviye==_oncelik.SelectedIndex;b.AccessibleName=b.Text+(b.Secili?" seçildi":"");b.Invalidate();}}
+        _oncelik.SelectedIndexChanged+=(_,_)=>Renkle();Renkle();
+        alt.Controls.Add(secimler,1,0);form.Controls.Add(alt,0,7);form.Controls.Add(_ilerleme,0,8);
+        var tus=Iki(127);_kaydet.Text="Arıza Bildirimini Gönder   →";_kaydet.Tag=YurtTema.AnaButon;
+        _kaydet.Dock=DockStyle.Fill;_kaydet.Enabled=false;_kaydet.Click+=async(_,_)=>await KaydetAsync();
+        tus.Controls.Add(_kaydet,0,0);
+        var vaz=YurtModern.Buton("Vazgeç",()=>{
+            if(_kaydediliyor)return;_oneriIstek?.Cancel();
+            if(TopLevel)DialogResult=DialogResult.Cancel;else{Temizle();SayfaTamamlandi?.Invoke(this,false);}
+        });vaz.Dock=DockStyle.Fill;tus.Controls.Add(vaz,1,0);form.Controls.Add(tus,0,9);
+        var bilgi=YurtModern.Kart(6,48,108,82,54,136);bilgi.Tag="bilgi5";bilgi.Margin=new Padding(12,9,0,0);bilgi.Padding=new Padding(13);
+        bilgi.Controls.Add(YurtModern.Metin("✦   Bilgiler",15,true),0,0);
+        bilgi.Controls.Add(YurtModern.Metin("✓  Bildirimini gönderdikten sonra Arızalarım sayfasından takip edebilirsin.",10),0,1);
+        bilgi.Controls.Add(YurtModern.Metin("✓  Fotoğraf isteğe bağlı. En fazla üç JPG veya PNG dosyası ekleyebilirsin.",10),0,2);
+        _oneri.Text="Öneri iste";_oneri.Tag=YurtTema.AnaButon;_oneri.Dock=DockStyle.Fill;_oneri.Enabled=false;
+        _oneri.Click+=async(_,_)=>await OneriAlAsync(false);bilgi.Controls.Add(_oneri,0,3);
+        _sonuc.Tag="ipucu";_sonuc.Padding=new Padding(6);_sonuc.Dock=DockStyle.Fill;_sonuc.AutoEllipsis=true;
+        _sonuc.Text="Başlık ve açıklama yazıldığında öneri hazırlanır.";_sonuc.TextChanged+=(_,_)=>_ipucu.SetToolTip(_sonuc,_sonuc.Text);
+        bilgi.Controls.Add(_sonuc,0,4);
+        var alet=YdCiz.Alan((g,w,h)=>{g.Clear(YdCiz.Ton);int d=Math.Min(w,h);g.DrawImage(YdCiz.Resim("alet"),(w-d)/2,(h-d)/2,d,d);});
+        YdCiz.Yuvarla(alet,20);bilgi.Controls.Add(alet,0,5);kok.Controls.Add(bilgi,1,1);
+        dis.Controls.Add(kok);Controls.Add(dis);
+        void Yerles(){
+            int w=Math.Max(750,dis.ClientSize.Width),h=Math.Clamp(dis.ClientSize.Height,670,1100);
+            bool dar=w<1010;
+            kok.SuspendLayout();
+            kok.Size=new Size(w,h);kok.Padding=new Padding(h<780?8:16);
+            kok.RowStyles[0].Height=Math.Clamp(h/7,88,154);
+            int adim=Math.Clamp((h-670)/20+36,36,56);
+            foreach(int n in new[]{0,2,4,6})form.RowStyles[n].Height=adim;
+            form.RowStyles[1].Height=Math.Clamp(h/8,82,132);
+            form.RowStyles[3].Height=Math.Clamp(h/17,48,62);
+            form.RowStyles[7].Height=Math.Clamp(h/7,98,154);
+            form.RowStyles[9].Height=Math.Clamp(h/16,54,70);
+            kok.Top=Math.Max(0,(dis.ClientSize.Height-h)/2);
+            kok.ColumnStyles[1].Width=dar?0:Math.Clamp(w/5,226,330);
+            if(_oneri.Parent==bilgi && dar){
+                bilgi.Controls.Remove(_oneri);bilgi.Controls.Remove(_sonuc);
+                _sonuc.Padding=new Padding(2);bas.Controls.Remove(oda);bas.Controls.Add(_oneri,1,0);
+                ac.Controls.Remove(say);ac.Controls.Add(_sonuc,1,0);ac.ColumnStyles[1].Width=305;
+            }else if(!dar && _oneri.Parent==bas){
+                _sonuc.Padding=new Padding(6);bas.Controls.Remove(_oneri);ac.Controls.Remove(_sonuc);bas.Controls.Add(oda,1,0);ac.Controls.Add(say,1,0);
+                ac.ColumnStyles[1].Width=128;bilgi.Controls.Add(_oneri,0,3);bilgi.Controls.Add(_sonuc,0,4);
             }
-        };
-        butonlar.Controls.Add(_kaydet);
-        butonlar.Controls.Add(vazgec);
-
-        _fotoSayac.Font = new Font("Segoe UI", 11, FontStyle.Bold);
-        _fotoSayac.Dock = DockStyle.Fill;
-        TamSatir(_fotoSayac, 9);
-        TamSatir(_fotografAlan, 10);
-        TamSatir(_ilerleme, 11);
-        TamSatir(butonlar, 12);
-        var dis = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(18) };
-        form.Dock = DockStyle.None;
-        form.Height = satirlar.Sum() + 54;
-        dis.Controls.Add(form);
-        void Yerlesim()
-        {
-            int genislik = Math.Max(550, Math.Min(1080, dis.ClientSize.Width - 38));
-            form.Width = genislik;
-            form.Location = new Point(Math.Max(12, (dis.ClientSize.Width-genislik)/2), 18);
-            dis.AutoScrollMinSize = new Size(genislik + 32, form.Height + 36);
+            bilgi.Visible=!dar;
+            kok.ResumeLayout(true);
         }
-        dis.SizeChanged += (_, _) => Yerlesim();
-        Controls.Add(dis);
-        Yerlesim();
-        FotograflariGoster();
-
-
+        dis.SizeChanged+=(_,_)=>Yerles();Yerles();FotograflariGoster();
+        Disposed+=(_,_)=>{_kategori.Dispose();_oncelik.Dispose();_diger.Dispose();_ipucu.Dispose();oda.Dispose();say.Dispose();};
+        _kategori.SelectionChangeCommitted += (_, _) => _kategoriElle = true;
+        _oncelik.SelectionChangeCommitted += (_, _) => _oncelikElle = true;
+        _baslik.EditValueChanged += (_, _) => { if(!_kaydediliyor) _ = OneriAlAsync(true); };
+        _aciklama.EditValueChanged += (_, _) => { if(!_kaydediliyor) _ = OneriAlAsync(true); };
+        Disposed += (_, _) => _oneriIstek?.Cancel();
         Shown += async (_, _) => await KategorileriYukleAsync();
     }
 
@@ -216,9 +212,10 @@ public class ArizaBildirimFormu : YurtFormu
             var kategoriler = await ArizaBildirimApiClient
                 .KategorilerAsync(_oturum);
 
+            if(IsDisposed)return;
             _kategori.DisplayMember = "Ad";
             _kategori.ValueMember = "Id";
-            _kategori.DataSource = kategoriler;
+            _kategori.Items.AddRange(kategoriler.Cast<object>().ToArray());KaroKur(kategoriler);
             _kategori.SelectedIndex = -1;
 
             _kaydet.Enabled = kategoriler.Count > 0;
@@ -243,65 +240,31 @@ public class ArizaBildirimFormu : YurtFormu
 
         return true;
     }
-    private async Task OneriAlAsync()
+    private async Task OneriAlAsync(bool otomatik)
     {
-        if (!MetinGecerliMi())
-            return;
-
-        string baslik = _baslik.Text.Trim();
-        string aciklama = _aciklama.Text.Trim();
-
-        _oneri.Enabled = false;
-        _kaydet.Enabled = false;
-        _sonuc.Text = "Öneriler hazırlanıyor...";
-        _oneriBekliyor = true;
-
+        _oneriIstek?.Cancel();
+        if(IsDisposed || _kaydediliyor || !_oneri.Enabled) return;
+        string baslik=_baslik.Text.Trim(), aciklama=_aciklama.Text.Trim();
+        if(string.IsNullOrWhiteSpace(baslik)||string.IsNullOrWhiteSpace(aciklama))
+        { if(!otomatik)MetinGecerliMi();_sonuc.Text="Başlık ve açıklama yazıldığında öneri hazırlanır.";return; }
+        using var ct=new CancellationTokenSource();_oneriIstek=ct;
         try
         {
-            var kategoriGorevi = ArizaBildirimApiClient
-                .KategoriTahminAsync(_oturum, baslik, aciklama);
-
-            var oncelikGorevi = ArizaBildirimApiClient
-                .OncelikTahminAsync(_oturum, baslik, aciklama);
-
-            await Task.WhenAll(kategoriGorevi, oncelikGorevi);
-
-            var kategori = await kategoriGorevi;
-            var oncelik = await oncelikGorevi;
-
-            if (_baslik.Text.Trim() != baslik ||
-                _aciklama.Text.Trim() != aciklama)
-            {
-                _sonuc.Text = "Açıklama değişti. Tekrar öneri alın.";
-                return;
-            }
-
-            if (kategori.OneriVar &&
-                kategori.KategoriId.HasValue)
-            {
-                _kategori.SelectedValue =
-                    kategori.KategoriId.Value;
-            }
-
-            if (oncelik.OncelikId is >= 1 and <= 4)
-                _oncelik.SelectedIndex = oncelik.OncelikId - 1;
-
-            _sonuc.Text =
-                $"Kategori: {kategori.Kategori ?? "Öneri yok"}\n" +
-                $"Öncelik: {_oncelik.Text}\n" +
-                oncelik.Gerekce;
+            if(otomatik)await Task.Delay(850,ct.Token);
+            if(IsDisposed||ct.IsCancellationRequested)return;
+            _sonuc.Text="Yapay zekâ önerileri hazırlanıyor…";
+            var k=ArizaBildirimApiClient.KategoriTahminAsync(_oturum,baslik,aciklama,ct.Token);
+            var o=ArizaBildirimApiClient.OncelikTahminAsync(_oturum,baslik,aciklama,ct.Token);
+            await Task.WhenAll(k,o);
+            if(IsDisposed||ct.IsCancellationRequested||_kaydediliyor||_baslik.Text.Trim()!=baslik||_aciklama.Text.Trim()!=aciklama)return;
+            var kategori=await k;var oncelik=await o;
+            if(!_kategoriElle && kategori.OneriVar && kategori.KategoriId.HasValue)_kategori.SelectedItem=_kategori.Items.Cast<KategoriSecenek>().FirstOrDefault(z=>z.Id==kategori.KategoriId.Value);
+            if(!_oncelikElle && oncelik.OncelikId is >=1 and <=4)_oncelik.SelectedIndex=oncelik.OncelikId-1;
+            _sonuc.Text=$"Önerilen kategori: {kategori.Kategori??"Öneri yok"}\nÖnerilen öncelik: {oncelik.Oncelik} · {oncelik.Gerekce}";
         }
-        catch
-        {
-            _sonuc.Text =
-                "Öneri alınamadı. Elle seçim yapabilirsiniz.";
-        }
-        finally
-        {
-            _oneri.Enabled = true;
-            _kaydet.Enabled = true;
-            _oneriBekliyor = false;
-        }
+        catch(OperationCanceledException)when(ct.IsCancellationRequested){}
+        catch{if(!IsDisposed&&!ct.IsCancellationRequested)_sonuc.Text="Öneri alınamadı. Elle seçim yapabilirsiniz.";}
+        finally{if(ReferenceEquals(_oneriIstek,ct)){_oneriIstek=null;}}
     }
     private async Task<bool> BenzerArizaKontrolAsync(
     string baslik, string aciklama)
@@ -356,8 +319,9 @@ public class ArizaBildirimFormu : YurtFormu
 
         _kaydet.Enabled = false;
         _oneri.Enabled = false;
-        _fotoSec.Enabled = false;
         _kaydediliyor = true;
+        _oneriIstek?.Cancel();
+        _baslik.Enabled = _aciklama.Enabled = _kategori.Enabled = _oncelik.Enabled = false;
         _fotografAlan.Enabled = false;
         _ilerleme.Value = 0;
         _ilerleme.Visible = _fotografYollari.Count > 0;
@@ -412,7 +376,7 @@ public class ArizaBildirimFormu : YurtFormu
                 }
             }
 
-            string mesaj = sonuc.Mesaj;
+            string mesaj = sonuc.Mesaj + (sonuc.ArizaId.HasValue ? $"\nTakip numarası: #{sonuc.ArizaId.Value}" : "");
 
             if (secilenFotograflar.Length > 0)
             {
@@ -438,18 +402,19 @@ public class ArizaBildirimFormu : YurtFormu
         }
         finally
         {
+            _baslik.Enabled = _aciklama.Enabled = _kategori.Enabled = _oncelik.Enabled = true;
             _kaydet.Enabled = true;
             _oneri.Enabled = true;
-            _fotoSec.Enabled = true;
             _kaydediliyor = false;
             _fotografAlan.Enabled = true;
             _ilerleme.Visible = false;
-            _fotoSec.Enabled = _fotografYollari.Count < FotografSiniri;
         }
     }
 
     private void Temizle()
     {
+        _oneriIstek?.Cancel();
+        _kategoriElle = _oncelikElle = false;
         _baslik.Text = _aciklama.Text = "";
         _kategori.SelectedIndex = -1;
         _oncelik.SelectedIndex = 1;
@@ -466,6 +431,7 @@ public class ArizaBildirimFormu : YurtFormu
             {
                 pb.Image?.Dispose(); pb.Image = null;
             }
+            _ipucu.SetToolTip(kart,null);
             _fotografAlan.Controls.Remove(kart);
             kart.Dispose();
         }
@@ -481,10 +447,17 @@ public class ArizaBildirimFormu : YurtFormu
         return new Bitmap(image, Math.Max(1, (int)(image.Width * oran)), Math.Max(1, (int)(image.Height * oran)));
     }
 
+    private void FotoBoyut(){
+        int adet=Math.Max(1,_fotografAlan.Controls.Count);
+        int w=Math.Max(72,(_fotografAlan.ClientSize.Width-4)/adet-6);
+        int h=Math.Max(66,_fotografAlan.ClientSize.Height-10);
+        foreach(Control k in _fotografAlan.Controls)k.Size=new Size(w,h);
+    }
+
     private void FotograflariGoster()
     {
         FotoKontrolleriniTemizle();
-        _fotoSayac.Text = $"Arıza fotoğrafları (isteğe bağlı)  ·  {_fotografYollari.Count}/{FotografSiniri}";
+        _fotoSayac.Text = $"{_fotografYollari.Count}/{FotografSiniri}";
         foreach (string yol in _fotografYollari.ToArray())
         {
             var kart = new Panel { Width = 205, Height = 142, Tag = YurtTema.Kart, Padding = new Padding(4) };
@@ -502,18 +475,22 @@ public class ArizaBildirimFormu : YurtFormu
                 }
                 catch { XtraMessageBox.Show("Fotoğraf açılamadı."); }
             };
-            var sil = new SimpleButton { Dock = DockStyle.Bottom, Height = 32, Text = "Fotoğrafı kaldır" };
+            var sil = new YdButon { Dock = DockStyle.Bottom, Height = 28, Text = "Kaldır" };
             sil.Click += (_, _) => { if (_kaydediliyor) return; _fotografYollari.Remove(yol); FotograflariGoster(); };
             kart.Controls.Add(resim); kart.Controls.Add(sil);
             _fotografAlan.Controls.Add(kart);
         }
         if (_fotografYollari.Count < FotografSiniri)
         {
-            var ekle = new SimpleButton { Text = "+ Fotoğraf ekle", Width = 205, Height = 136 };
-            ekle.Click += (_, _) => FotografSec();
+            var ekle=new SecimKarti(_fotografYollari.Count>0?"Ekle":"Dosya seç veya sürükle","bulut",FotografSec){Dock=DockStyle.None};
+            _ipucu.SetToolTip(ekle,"İsteğe bağlı · JPG veya PNG · En fazla 5 MB");
+            ekle.AllowDrop=true;
+            ekle.DragEnter+=(_,e)=>e.Effect=e.Data?.GetDataPresent(DataFormats.FileDrop)==true?DragDropEffects.Copy:DragDropEffects.None;
+            ekle.DragDrop+=(_,e)=>{if(e.Data?.GetData(DataFormats.FileDrop) is string[] yollar)FotograflariEkle(yollar);};
+            
             _fotografAlan.Controls.Add(ekle);
         }
-        _fotoSec.Enabled = !_kaydediliyor && _fotografYollari.Count < FotografSiniri;
+        FotoBoyut();
         if (IsHandleCreated && !IsDisposed) YurtTema.Uygula(this);
     }
 
@@ -526,7 +503,13 @@ public class ArizaBildirimFormu : YurtFormu
             Filter = "Görseller|*.jpg;*.jpeg;*.png", Multiselect = true, CheckFileExists = true
         };
         if (pencere.ShowDialog(this) != DialogResult.OK) return;
-        var yeni = pencere.FileNames.Where(x => !_fotografYollari.Contains(x, StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        FotograflariEkle(pencere.FileNames);
+    }
+
+    private void FotograflariEkle(IEnumerable<string> yollar)
+    {
+        if(_kaydediliyor)return;
+        var yeni = yollar.Where(x => !_fotografYollari.Contains(x, StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (yeni.Count + _fotografYollari.Count > FotografSiniri)
         {
             XtraMessageBox.Show($"En fazla {FotografSiniri} fotoğraf ekleyebilirsiniz. Kalan: {FotografSiniri - _fotografYollari.Count}.");
@@ -536,7 +519,7 @@ public class ArizaBildirimFormu : YurtFormu
         {
             try
             {
-                if (new FileInfo(dosya).Length > 5 * 1024 * 1024)
+                if (!new[]{".jpg",".jpeg",".png"}.Contains(Path.GetExtension(dosya),StringComparer.OrdinalIgnoreCase)||new FileInfo(dosya).Length is <=0 or > 5 * 1024 * 1024)
                     throw new InvalidOperationException("Her fotoğraf en fazla 5 MB olabilir.");
                 using var test = Onizleme(dosya, 200);
             }

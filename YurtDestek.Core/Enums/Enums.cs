@@ -3,7 +3,8 @@
 public enum KullaniciRolu
 {
     Ogrenci = 1,
-    Yonetici = 2
+    Yonetici = 2,
+    Personel = 3
 }
 
 public enum ArizaDurumu

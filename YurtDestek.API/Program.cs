@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -194,6 +194,18 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 
+if(args.Contains("--yd-ogrenci-v4"))
+{
+    if(!app.Environment.IsDevelopment()) throw new InvalidOperationException("Sadece geliştirme ortamında çalışır.");
+    await SunumOgrencisiV4.Ekle(app.Services);
+    return;
+}
+
+if(args.Contains("--yd-sunum-v3") && app.Environment.IsDevelopment())
+{
+    await SunumV3.Hazirla(app.Services);
+    return;
+}
 app.UseHttpsRedirection();
 
 app.UseRouting();
