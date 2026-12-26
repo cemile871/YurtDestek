@@ -16,6 +16,12 @@
 
 <a id="galeri"></a>
 
+<p align="center">
+  <a href="./Rapor.pdf">
+    <img src="https://img.shields.io/badge/📄_Proje_Raporunu_Görüntüle-6941C6?style=for-the-badge" alt="Proje Raporu">
+  </a>
+</p>
+
 ## 📷 Ekran görüntüleri
 
 <p align="center"><strong>Yönetici paneli</strong> · Ayrıntıları görmek için görsele tıkla.</p>
